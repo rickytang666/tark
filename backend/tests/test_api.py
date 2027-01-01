@@ -96,7 +96,17 @@ def test_metrics_include_requests():
     assert "http_request_duration_seconds_bucket" in metrics
 
 
-def test_job_logs_are_json_with_the_job_id(monkeypatch):
+class FailingGenerator(StubGenerator):
+    def generate(self, **kwargs):
+        raise RuntimeError("stub")
+
+
+@pytest.mark.parametrize("generator, last_message", [
+    pytest.param(StubGenerator, "job_completed", id="completed"),
+    pytest.param(FailingGenerator, "job_failed", id="failed"),
+])
+def test_job_logs_are_json_with_the_job_id(generator, last_message, monkeypatch):
+    monkeypatch.setattr(main, "MeshGenerator", generator)
     output = io.StringIO()
     monkeypatch.setattr(main.logHandler, "stream", output)
 
@@ -107,5 +117,5 @@ def test_job_logs_are_json_with_the_job_id(monkeypatch):
     job_lines = {line["message"]: line for line in lines if line["message"].startswith("job_")}
 
     assert status == 200
-    assert set(job_lines) == {"job_started", "job_completed"}
+    assert set(job_lines) == {"job_started", last_message}
     assert all(line["job_id"] == job_id for line in job_lines.values())
