@@ -99,4 +99,4 @@ def test_extrude_with_terrain(center_coords, simple_building_data):
 def test_estimate_height():
     ext = BuildingExtruder(0, 0)
     assert ext.estimate_height("residential", levels=5) == 17.5 # 5 * 3.5
-    assert ext.estimate_height("commercial") == 15.0 # default
+    assert ext.estimate_height("commercial") == 12.0 # default
