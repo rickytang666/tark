@@ -153,6 +153,9 @@ def test_buildings_sit_on_terrain():
     extruder = BuildingExtruder(center_lat, center_lon, terrain_mesh=terrain_mesh)
     building_meshes = extruder.extrude_buildings(building_data, min_height=3.0)
     
+    # buildings without a mesh are skipped below, so with none this would pass without checking anything
+    assert any(mesh is not None for mesh in building_meshes)
+    
     print(f"\ngenerated {len(building_meshes)} building meshes")
     
     # check each building
