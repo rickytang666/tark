@@ -41,3 +41,7 @@ Thumbs.db
 
 # misc
 *.txt
+
+# agent files
+.workspace/
+CLAUDE.md
