@@ -22,3 +22,8 @@ dependencies = [
     "trimesh>=4.11.1",
     "uvicorn[standard]>=0.40.0",
 ]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
