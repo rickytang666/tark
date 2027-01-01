@@ -202,10 +202,6 @@ class GenerateRequest(BaseModel):
         default=MeshQuality.MEDIUM,
         description="mesh detail quality level"
     )
-    job_id: Optional[str] = Field(
-        default=None,
-        description="optional job id for progress tracking"
-    )
 
 
 @app.get("/quality-options")
@@ -459,8 +455,8 @@ async def generate_mesh(
                 detail="MAPBOX_ACCESS_TOKEN not configured"
             )
         
-        # create or use provided job id
-        job_id = body.job_id or str(uuid.uuid4())
+        # never take this from the client: it names a folder that gets deleted
+        job_id = str(uuid.uuid4())
         
         # initialize progress
         set_job_progress(job_id, {

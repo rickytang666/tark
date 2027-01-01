@@ -46,8 +46,7 @@ def test_concurrency():
     try:
         requests.post("http://127.0.0.1:8888/generate", json={
             "bbox": {"north": 40, "south": 39, "east": -74, "west": -75},
-            "quality": "low",
-            "job_id": "test-async"
+            "quality": "low"
         }, timeout=1)
     except requests.exceptions.ReadTimeout:
         print(f"{red}warning: /generate timed out (server blocked?){reset}")
