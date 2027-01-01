@@ -72,15 +72,16 @@ def test_health_responds_while_a_job_is_running(monkeypatch):
     assert still_running
 
 
-def test_sixth_request_in_a_minute_is_rate_limited():
+def test_sixth_request_in_a_minute_from_one_address_is_rate_limited():
     async def scenario():
         # localhost is exempt from the limit
+        clients = ["203.0.113.5"] * 6 + ["203.0.113.6"]
         return [
-            (await request(main.app, "POST", "/generate", AREA, client="203.0.113.5"))[0]
-            for _ in range(6)
+            (await request(main.app, "POST", "/generate", AREA, client=client))[0]
+            for client in clients
         ]
 
-    assert asyncio.run(scenario()) == [200] * 5 + [429]
+    assert asyncio.run(scenario()) == [200] * 5 + [429, 200]
 
 
 def test_metrics_include_requests():
