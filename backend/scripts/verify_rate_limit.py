@@ -25,8 +25,7 @@ def test_rate_limit():
     url = "http://127.0.0.1:8889/generate"
     payload = {
         "bbox": {"north": 40.015, "south": 40.00, "east": -74.00, "west": -74.015},
-        "quality": "low",
-        "job_id": "test-limit"
+        "quality": "low"
     }
 
     # colors
@@ -38,8 +37,6 @@ def test_rate_limit():
 
     for i in range(1, 8):
         try:
-            # unique job id to allow parallel processing if async works
-            payload["job_id"] = f"test-limit-{i}"
             # use x-mock-ip to simulate external user (enabled for localhost in main.py)
             headers = {"x-mock-ip": "8.8.8.8"}
             resp = requests.post(url, json=payload, headers=headers, timeout=5)

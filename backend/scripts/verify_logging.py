@@ -67,8 +67,7 @@ def verify_logging():
     headers = {"x-mock-ip": "8.8.8.8"}
     payload = {
         "bbox": {"north": 40.015, "south": 40, "east": -74, "west": -74.015},
-        "quality": "low",
-        "job_id": "test-logging-job"
+        "quality": "low"
     }
     
     try:

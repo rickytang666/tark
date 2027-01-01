@@ -86,10 +86,6 @@ export async function generateMesh(
   quality: MeshQuality = "medium",
   onProgress?: (progress: ProgressInfo) => void
 ): Promise<void> {
-  // Generate a job ID for progress tracking
-  // We'll let the backend verify/use this or generate its own, but sending it helps tracking
-  const clientJobId = Math.random().toString(36).substring(7);
-
   try {
     // 1. Kick off the generation job
     const startResponse = await fetch(`${API_URL}/generate`, {
@@ -97,7 +93,7 @@ export async function generateMesh(
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ bbox, quality, job_id: clientJobId }),
+      body: JSON.stringify({ bbox, quality }),
     });
 
     if (!startResponse.ok) {
@@ -107,7 +103,6 @@ export async function generateMesh(
       throw new Error(error.detail || "Failed to generate mesh");
     }
 
-    // Parse the response to get the confirmed job ID (should match clientJobId usually)
     const { job_id } = await startResponse.json();
 
     // 2. Poll for completion
