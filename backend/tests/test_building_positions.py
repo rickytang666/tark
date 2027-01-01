@@ -33,6 +33,16 @@ def load_test_data():
     return config["test_area"], elevation_data
 
 
+def load_buildings():
+    """parse a saved overpass response for the test area"""
+    with open(Path(__file__).parent / "fixtures" / "test_overpass_response.json") as f:
+        buildings = OverpassFetcher()._parse_response(json.load(f))
+    
+    # an empty list would make the position checks pass without checking anything
+    assert len(buildings) >= 4
+    return buildings
+
+
 def test_building_cardinal_directions():
     """
     test that buildings maintain correct cardinal positions
@@ -50,17 +60,7 @@ def test_building_cardinal_directions():
     bounds = (bbox["west"], bbox["south"], bbox["east"], bbox["north"])
     terrain_mesh = terrain_gen.generate_mesh(elevation_data, bounds, resolution=30.0)
     
-    # fetch buildings
-    overpass = OverpassFetcher(timeout=30)
-    building_data = overpass.fetch_buildings(
-        bbox["north"],
-        bbox["south"],
-        bbox["east"],
-        bbox["west"]
-    )
-    
-    if len(building_data) < 4:
-        pytest.skip(f"not enough buildings for cardinal test (need 4, got {len(building_data)})")
+    building_data = load_buildings()
     
     print(f"\nfound {len(building_data)} buildings")
     
@@ -147,17 +147,7 @@ def test_buildings_sit_on_terrain():
     bounds = (bbox["west"], bbox["south"], bbox["east"], bbox["north"])
     terrain_mesh = terrain_gen.generate_mesh(elevation_data, bounds, resolution=30.0)
     
-    # fetch buildings
-    overpass = OverpassFetcher(timeout=30)
-    building_data = overpass.fetch_buildings(
-        bbox["north"],
-        bbox["south"],
-        bbox["east"],
-        bbox["west"]
-    )
-    
-    if len(building_data) == 0:
-        pytest.skip("no buildings found in test area")
+    building_data = load_buildings()
     
     # extrude buildings
     extruder = BuildingExtruder(center_lat, center_lon, terrain_mesh=terrain_mesh)
