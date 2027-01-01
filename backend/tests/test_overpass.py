@@ -27,7 +27,7 @@ def test_extract_levels(fetcher):
     assert fetcher._extract_levels({}) is None
     assert fetcher._extract_levels({"levels": "invalid"}) is None
 
-@patch('requests.post')
+@patch('requests.Session.post')
 def test_fetch_buildings(mock_post, fetcher):
     """Test full fetch flow with mocked API"""
     # Mock Overpass response
