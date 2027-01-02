@@ -3,11 +3,15 @@ overpass api fetcher for openstreetmap data
 fetches building footprints and other features
 """
 
+import logging
 from typing import Any
 
 import requests
 from requests.adapters import HTTPAdapter
+from shapely.geometry import Point, Polygon
 from urllib3.util.retry import Retry
+
+logger = logging.getLogger(__name__)
 
 
 class OverpassFetcher:
@@ -109,27 +113,35 @@ class OverpassFetcher:
         """
         elements = data.get("elements", [])
 
-        # separate nodes, ways, and relations
         nodes = {elem["id"]: elem for elem in elements if elem["type"] == "node"}
-        ways = [elem for elem in elements if elem["type"] == "way" and "tags" in elem]
-        relations = [elem for elem in elements if elem["type"] == "relation" and "tags" in elem]
+        ways = {elem["id"]: elem for elem in elements if elem["type"] == "way"}
+        relations = {elem["id"]: elem for elem in elements if elem["type"] == "relation" and "tags" in elem}
+        # the query returns a relation's member ways without tags, so those aren't buildings of their own
+        building_ways = {elem["id"]: elem for elem in elements if elem["type"] == "way" and "tags" in elem}
 
-        buildings = []
+        relation_buildings = []
+        for relation in relations.values():
+            members = relation.get("members", [])
+            outline_ids = [m["ref"] for m in members if m["role"] in ("outer", "outline") and m["type"] == "way"]
+            has_courtyard = any(m["role"] == "inner" for m in members)
 
-        # process ways (most buildings are ways)
-        for way in ways:
-            building = self._parse_way(way, nodes)
-            if building:
-                buildings.append(building)
+            if any(m["type"] == "relation" and m["role"] == "outline" and m["ref"] in relations for m in members):
+                continue  # the same building as the relation it points to
 
-        # process relations (complex buildings)
-        ways_by_id = {way["id"]: way for way in ways}
-        for relation in relations:
-            building = self._parse_relation(relation, nodes, ways_by_id)
-            if building:
-                buildings.append(building)
+            if outline_ids and not has_courtyard and all(i in building_ways for i in outline_ids):
+                continue  # the same building as its ways, which carry their own heights
 
-        return buildings
+            parsed = self._parse_relation(relation, nodes, ways)
+            if not parsed:
+                logger.warning("building_outline_missing", extra={"building_id": relation["id"]})
+                continue
+
+            relation_buildings.extend(parsed)
+            for way_id in outline_ids:
+                building_ways.pop(way_id, None)
+
+        way_buildings = [self._parse_way(way, nodes) for way in building_ways.values()]
+        return [building for building in way_buildings if building] + relation_buildings
 
     def _parse_way(self, way: dict[str, Any], nodes: dict[int, dict]) -> dict[str, Any] | None:
         """
@@ -143,7 +155,7 @@ class OverpassFetcher:
             building dictionary or none if invalid
         """
         tags = way.get("tags", {})
-        coordinates = self._node_coordinates(way, nodes)
+        coordinates = self._node_coordinates(way.get("nodes", []), nodes)
 
         if len(coordinates) < 3:
             return None  # not a valid polygon
@@ -167,12 +179,9 @@ class OverpassFetcher:
 
     def _parse_relation(
         self, relation: dict[str, Any], nodes: dict[int, dict], ways: dict[int, dict]
-    ) -> dict[str, Any] | None:
+    ) -> list[dict[str, Any]]:
         """
-        parse a relation (complex building) into building data
-
-        handles complex buildings with multiple outer ways (l-shaped, u-shaped, etc.)
-        and inner ways (courtyards/holes).
+        parse a relation (building with courtyards or several outlines) into building data
 
         args:
             relation: relation element from osm
@@ -180,67 +189,58 @@ class OverpassFetcher:
             ways: dictionary of way_id -> way data
 
         returns:
-            building dictionary or none if invalid
+            one building dictionary per closed outline
         """
         tags = relation.get("tags", {})
-        members = relation.get("members", [])
 
-        # get outer and inner ways
-        outer_ways = [m for m in members if m.get("role") == "outer" and m["type"] == "way"]
-        inner_ways = [m for m in members if m.get("role") == "inner" and m["type"] == "way"]
+        def rings(*roles: str) -> list[list[list[float]]]:
+            members = [m for m in relation.get("members", []) if m["type"] == "way" and m["role"] in roles]
+            return self._join_ways([ways[m["ref"]] for m in members if m["ref"] in ways], nodes)
 
-        if not outer_ways:
-            return None
+        holes = rings("inner")
 
-        # an l or u shaped building can be split over several outer ways
-        all_outer_coordinates = []
-        for outer_way_member in outer_ways:
-            way_id = outer_way_member["ref"]
-            if way_id not in ways:
-                continue
+        return [
+            {
+                "id": relation["id"],
+                "type": "relation",
+                "coordinates": outline,
+                "holes": [hole for hole in holes if Polygon(outline).covers(Point(hole[0]))],
+                "building_type": tags.get("building", "yes"),
+                "height": self._extract_height(tags),
+                "levels": self._extract_levels(tags),
+                "name": tags.get("name", None),
+                "tags": tags,
+            }
+            for outline in rings("outer", "outline")
+        ]
 
-            all_outer_coordinates.extend(self._node_coordinates(ways[way_id], nodes))
+    def _join_ways(self, ways: list[dict[str, Any]], nodes: dict[int, dict]) -> list[list[list[float]]]:
+        """
+        join ways end to end into closed rings, dropping any that don't close
 
-        if len(all_outer_coordinates) < 3:
-            return None
+        ways can come in any order and run in either direction
+        """
+        pending = [way["nodes"] for way in ways if way.get("nodes")]
+        rings = []
 
-        # remove duplicate consecutive points (where ways connect)
-        coordinates = []
-        for i, coord in enumerate(all_outer_coordinates):
-            if i == 0 or coord != coordinates[-1]:
-                coordinates.append(coord)
+        while pending:
+            ring = pending.pop(0)
+            while ring[0] != ring[-1]:
+                following = next((i for i in pending if ring[-1] in (i[0], i[-1])), None)
+                if following is None:
+                    break
+                pending.remove(following)
+                ring = ring + (following if following[0] == ring[-1] else following[::-1])[1:]
 
-        # parse inner ways (courtyards/holes)
-        holes = []
-        for inner_way_member in inner_ways:
-            way_id = inner_way_member["ref"]
-            if way_id not in ways:
-                continue
+            coordinates = self._node_coordinates(ring, nodes)
+            if ring[0] == ring[-1] and len(coordinates) >= 4:
+                rings.append(coordinates)
 
-            hole_coords = self._node_coordinates(ways[way_id], nodes)
-            if len(hole_coords) >= 3:
-                holes.append(hole_coords)
+        return rings
 
-        building_type = tags.get("building", "yes")
-        height = self._extract_height(tags)
-        levels = self._extract_levels(tags)
-        name = tags.get("name", None)
-
-        return {
-            "id": relation["id"],
-            "type": "relation",
-            "coordinates": coordinates,
-            "holes": holes,
-            "building_type": building_type,
-            "height": height,
-            "levels": levels,
-            "name": name,
-            "tags": tags,
-        }
-
-    def _node_coordinates(self, way: dict[str, Any], nodes: dict[int, dict]) -> list[list[float]]:
-        """get [lon, lat] for each node of a way, skipping nodes missing from the response"""
-        return [[nodes[i]["lon"], nodes[i]["lat"]] for i in way.get("nodes", []) if i in nodes]
+    def _node_coordinates(self, node_ids: list[int], nodes: dict[int, dict]) -> list[list[float]]:
+        """get [lon, lat] for each node, skipping nodes missing from the response"""
+        return [[nodes[i]["lon"], nodes[i]["lat"]] for i in node_ids if i in nodes]
 
     def _extract_height(self, tags: dict[str, str]) -> float | None:
         """extract building height from tags"""
