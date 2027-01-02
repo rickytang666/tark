@@ -8,7 +8,8 @@
     "dev:turbo": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
-    "lint": "biome lint",
+    "lint": "biome check --error-on-warnings",
+    "format": "biome format --write",
     "type-check": "tsc --noEmit",
     "react-doctor": "pnpm dlx react-doctor@0.9.23 --no-telemetry --verbose --yes"
   },

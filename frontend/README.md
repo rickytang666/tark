@@ -35,7 +35,8 @@ lib/
 ```bash
 pnpm dev           # dev server (turbopack)
 pnpm build         # production build
-pnpm lint          # biome
+pnpm lint          # biome, lint and formatting
+pnpm format        # fix formatting
 pnpm react-doctor  # react checks
 pnpm type-check    # typescript check
 ```

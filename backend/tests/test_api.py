@@ -9,7 +9,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-import app.main as main
+from app import main
 from tests.asgi_client import request
 
 AREA = {
@@ -76,10 +76,7 @@ def test_sixth_request_in_a_minute_from_one_address_is_rate_limited():
     async def scenario():
         # localhost is exempt from the limit
         clients = ["203.0.113.5"] * 6 + ["203.0.113.6"]
-        return [
-            (await request(main.app, "POST", "/generate", AREA, client=client))[0]
-            for client in clients
-        ]
+        return [(await request(main.app, "POST", "/generate", AREA, client=client))[0] for client in clients]
 
     assert asyncio.run(scenario()) == [200] * 5 + [429, 200]
 
@@ -101,10 +98,13 @@ class FailingGenerator(StubGenerator):
         raise RuntimeError("stub")
 
 
-@pytest.mark.parametrize("generator, last_message", [
-    pytest.param(StubGenerator, "job_completed", id="completed"),
-    pytest.param(FailingGenerator, "job_failed", id="failed"),
-])
+@pytest.mark.parametrize(
+    "generator, last_message",
+    [
+        pytest.param(StubGenerator, "job_completed", id="completed"),
+        pytest.param(FailingGenerator, "job_failed", id="failed"),
+    ],
+)
 def test_job_logs_are_json_with_the_job_id(generator, last_message, monkeypatch):
     monkeypatch.setattr(main, "MeshGenerator", generator)
     output = io.StringIO()

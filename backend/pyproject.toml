@@ -29,24 +29,5 @@ dev = [
     "ruff>=0.17.8",
 ]
 
-[tool.ruff.lint]
-# broken by existing code, delete a rule from here once its findings are fixed
-ignore = [
-    "BLE001",
-    "E722",
-    "F401",
-    "F541",
-    "F601",
-    "F841",
-    "I001",
-    "PLR0402",
-    "RUF010",
-    "RUF013",
-    "RUF059",
-    "S110",
-    "SIM102",
-    "TRY002",
-    "UP006",
-    "UP035",
-    "UP045",
-]
+[tool.ruff]
+line-length = 120

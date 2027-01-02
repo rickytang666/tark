@@ -7,10 +7,6 @@
   "linter": {
     "domains": { "next": "recommended", "react": "recommended" },
     "rules": {
-      "a11y": {
-        "noSvgWithoutTitle": "warn",
-        "useButtonType": "warn"
-      },
       "complexity": {
         "noArguments": "error",
         "noBannedTypes": "error",
