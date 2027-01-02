@@ -16,7 +16,7 @@ import redis
 from dotenv import load_dotenv
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from prometheus_fastapi_instrumentator import Instrumentator
 from pydantic import BaseModel, Field
 from pythonjsonlogger import jsonlogger
@@ -82,6 +82,8 @@ os.makedirs(TEMP_DIR, exist_ok=True)
 
 # redis setup
 redis_client = redis.Redis.from_url(os.getenv("REDIS_URL", "redis://localhost:6379"), decode_responses=True)
+
+REDIS_DOWN = "Can't connect to Redis. Start it with redis-server, or check REDIS_URL in backend/.env."
 
 
 def set_job_progress(job_id: str, data: dict):
@@ -178,9 +180,14 @@ async def root():
 
 
 @app.get("/health")
-async def health():
+def health():
     """detailed health check"""
-    return {"status": "healthy", "temp_dir": os.path.exists(TEMP_DIR), "temp_dir_path": TEMP_DIR}
+    details = {"temp_dir": os.path.exists(TEMP_DIR), "temp_dir_path": TEMP_DIR}
+    try:
+        redis_client.ping()
+    except redis.ConnectionError:
+        return JSONResponse(status_code=503, content={"status": "unhealthy", "reason": REDIS_DOWN, **details})
+    return {"status": "healthy", **details}
 
 
 class GenerateRequest(BaseModel):
@@ -410,7 +417,10 @@ async def generate_mesh(request: Request, body: GenerateRequest, background_task
         # get mapbox token
         mapbox_token = os.getenv("MAPBOX_ACCESS_TOKEN")
         if not mapbox_token:
-            raise HTTPException(status_code=500, detail="MAPBOX_ACCESS_TOKEN not configured")
+            raise HTTPException(
+                status_code=500,
+                detail="MAPBOX_ACCESS_TOKEN is not set. Add it to backend/.env and restart the backend.",
+            )
 
         # never take this from the client: it names a folder that gets deleted
         job_id = str(uuid.uuid4())
@@ -423,8 +433,12 @@ async def generate_mesh(request: Request, body: GenerateRequest, background_task
 
         return {"job_id": job_id, "message": "job started", "status": "queued"}
 
+    except HTTPException:
+        raise
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+    except redis.ConnectionError as e:
+        raise HTTPException(status_code=503, detail=REDIS_DOWN) from e
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"internal error: {e!s}") from e
 
