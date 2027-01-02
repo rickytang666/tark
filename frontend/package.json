@@ -2,6 +2,7 @@
   "name": "tark-frontend",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "pnpm@12.23.0",
   "scripts": {
     "dev": "next dev",
     "dev:turbo": "next dev --turbopack",
@@ -9,7 +10,7 @@
     "start": "next start",
     "lint": "biome lint",
     "type-check": "tsc --noEmit",
-    "react-doctor": "npx --yes react-doctor@0.9.23 --no-telemetry --verbose --yes"
+    "react-doctor": "pnpm dlx react-doctor@0.9.23 --no-telemetry --verbose --yes"
   },
   "dependencies": {
     "@types/leaflet": "^1.9.21",

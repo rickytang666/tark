@@ -5,8 +5,8 @@
 ## setup
 
 ```bash
-npm install
-npm run dev
+pnpm install
+pnpm dev
 ```
 
 opens at `http://localhost:3000`
@@ -33,11 +33,11 @@ lib/
 ## scripts
 
 ```bash
-npm run dev           # dev server (turbopack)
-npm run build         # production build
-npm run lint          # biome
-npm run react-doctor  # react checks
-npm run type-check    # typescript check
+pnpm dev           # dev server (turbopack)
+pnpm build         # production build
+pnpm lint          # biome
+pnpm react-doctor  # react checks
+pnpm type-check    # typescript check
 ```
 
 ## api client
