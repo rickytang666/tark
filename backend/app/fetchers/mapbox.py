@@ -10,6 +10,8 @@ from typing import Tuple, List
 import math
 from scipy.ndimage import gaussian_filter
 
+from app.utils.request_errors import describe_request_error
+
 
 class MapboxTerrainFetcher:
     """
@@ -148,7 +150,7 @@ class MapboxTerrainFetcher:
             return image
             
         except requests.exceptions.RequestException as e:
-            print(f"Warning: Failed to fetch tile {zoom}/{x}/{y}: {e}")
+            print(f"Warning: Failed to fetch tile {zoom}/{x}/{y}: {describe_request_error(e)}")
             return None
     
     def _stitch_tiles(self, tiles: List[List[Image.Image]]) -> Image.Image:

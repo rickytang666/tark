@@ -47,6 +47,8 @@ formatter = jsonlogger.JsonFormatter(
 logHandler.setFormatter(formatter)
 logger.addHandler(logHandler)
 logger.setLevel(logging.INFO)
+# urllib3 warnings can include the full url, and mapbox urls carry the access token
+logging.getLogger("urllib3").setLevel(logging.ERROR)
 
 # setup rate limiter
 def rate_limit_key(request: Request):

@@ -9,6 +9,8 @@ from io import BytesIO
 from typing import Tuple, Optional
 import os
 
+from app.utils.request_errors import describe_request_error
+
 
 class MapboxSatelliteFetcher:
     """
@@ -79,7 +81,8 @@ class MapboxSatelliteFetcher:
             return image, output_path if output_path else None
             
         except requests.exceptions.RequestException as e:
-            raise Exception(f"Failed to fetch satellite imagery: {e}")
+            # from None, so a traceback can't print the original error and its url
+            raise Exception(f"Failed to fetch satellite imagery: {describe_request_error(e)}") from None
     
     def get_recommended_resolution(
         self,
