@@ -89,7 +89,7 @@ def trace_pipeline():
 
     terrain_gen = TerrainGenerator()
     bounds = (west, south, east, north)
-    terrain_mesh = terrain_gen.generate_mesh(elevation_data, bounds, resolution=30.0)
+    terrain_mesh = terrain_gen.generate_mesh(elevation_data, bounds)
 
     print(f"terrain mesh: {len(terrain_mesh.vertices)} vertices, {len(terrain_mesh.faces)} faces")
 

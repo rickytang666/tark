@@ -25,26 +25,6 @@ export interface QualityOptionsResponse {
   default: MeshQuality;
 }
 
-export interface GenerateResponse {
-  message?: string;
-  bbox?: BoundingBox;
-  status?: string;
-  download_url?: string;
-}
-
-/**
- * Check if the backend is healthy
- */
-export async function checkHealth(): Promise<boolean> {
-  try {
-    const response = await fetch(`${API_URL}/health`);
-    return response.ok;
-  } catch (error) {
-    console.error("Health check failed:", error);
-    return false;
-  }
-}
-
 /**
  * Get available quality options from backend
  */

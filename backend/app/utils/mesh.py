@@ -6,25 +6,6 @@ helper functions for mesh operations and export
 import trimesh
 
 
-def merge_meshes(meshes: list[trimesh.Trimesh]) -> trimesh.Trimesh:
-    """
-    merge multiple meshes into a single mesh
-
-    args:
-        meshes: list of trimesh.trimesh objects
-
-    returns:
-        single merged trimesh.trimesh
-    """
-    if not meshes:
-        raise ValueError("No meshes to merge")
-
-    if len(meshes) == 1:
-        return meshes[0]
-
-    return trimesh.util.concatenate(meshes)
-
-
 def export_obj(mesh: trimesh.Trimesh, output_path: str, include_normals: bool = True) -> str:
     """
     export mesh to obj format with mtl

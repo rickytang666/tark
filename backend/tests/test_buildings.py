@@ -74,7 +74,7 @@ def test_extrude_with_terrain(center_coords, simple_building_data):
     bounds = (lon - 0.01, lat - 0.01, lon + 0.01, lat + 0.01)
 
     terrain_gen = TerrainGenerator()
-    terrain_mesh = terrain_gen.generate_mesh(elevation_data, bounds, resolution=100)
+    terrain_mesh = terrain_gen.generate_mesh(elevation_data, bounds)
     # Be careful: TerrainGenerator generates Y-up vertices.
     # We should NOT manually center it here because BuildingExtruder expects absolute coords relative to its own transformer?
     # Wait, BuildingExtruder uses its own transformer.

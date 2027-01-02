@@ -86,22 +86,16 @@ class BuildingExtruder:
         with None for buildings that failed to extrude
         """
         meshes = []
-        stats = {"total": len(building_data), "success": 0, "dropped": 0, "failed": 0}
 
         for building in building_data:
             try:
                 mesh = self._extrude_single_building(building, min_height)
                 meshes.append(mesh)  # append even if None to preserve indices
-                if mesh is not None:
-                    stats["success"] += 1
-                else:
-                    stats["dropped"] += 1
             except Exception as e:
                 logger.warning(
                     "building_failed", extra={"building_id": building.get("id"), "error": str(e)}, exc_info=True
                 )
                 meshes.append(None)  # append None for failed buildings
-                stats["failed"] += 1
 
         return meshes
 
@@ -238,7 +232,7 @@ class BuildingExtruder:
         # If it's outside the grid, it's outside the map.
         return None
 
-    def _apply_uv_mapping(self, mesh: trimesh.Trimesh, scale: float = 0.2):
+    def _apply_uv_mapping(self, mesh: trimesh.Trimesh):
         """
         simple box uv mapping
         """

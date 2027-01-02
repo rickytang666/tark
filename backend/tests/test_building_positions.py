@@ -138,7 +138,7 @@ def test_buildings_sit_on_terrain():
     # generate terrain
     terrain_gen = TerrainGenerator()
     bounds = (bbox["west"], bbox["south"], bbox["east"], bbox["north"])
-    terrain_mesh = terrain_gen.generate_mesh(elevation_data, bounds, resolution=30.0)
+    terrain_mesh = terrain_gen.generate_mesh(elevation_data, bounds)
 
     building_data = load_buildings()
 

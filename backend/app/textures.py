@@ -6,7 +6,6 @@ handles satellite imagery and procedural textures
 import os
 from io import BytesIO
 
-import numpy as np
 import requests
 from PIL import Image
 
@@ -82,32 +81,6 @@ class MapboxSatelliteFetcher:
         except requests.exceptions.RequestException as e:
             # from None, so a traceback can't print the original error and its url
             raise RuntimeError(f"Failed to fetch satellite imagery: {describe_request_error(e)}") from None
-
-    def get_recommended_resolution(self, north: float, south: float, east: float, west: float) -> tuple[int, int]:
-        """
-        calculate recommended texture resolution based on bbox size
-
-        args:
-            north, south, east, west: bounding box coordinates
-
-        returns:
-            tuple of (width, height) in pixels
-        """
-        # calculate approximate bbox dimensions in meters
-        center_lat = (north + south) / 2
-        lat_meters = abs(north - south) * 111000
-        lng_meters = abs(east - west) * 111000 * abs(np.cos(np.radians(center_lat)))
-
-        # target: ~1 meter per pixel for good detail
-        # but clamp to mapbox free tier limit (1280x1280)
-        width = min(int(lng_meters), 1280)
-        height = min(int(lat_meters), 1280)
-
-        # ensure minimum resolution
-        width = max(width, 512)
-        height = max(height, 512)
-
-        return width, height
 
 
 class TextureGenerator:

@@ -29,7 +29,6 @@ class MapboxTerrainFetcher:
         """
         self.access_token = access_token
         self.base_url = "https://api.mapbox.com/v4/mapbox.terrain-rgb"
-        self.tile_size = 512  # mapbox tiles are 512x512 pixels
         self.smoothing_sigma = smoothing_sigma
 
     def fetch_elevation(

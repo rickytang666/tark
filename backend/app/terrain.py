@@ -15,19 +15,13 @@ class TerrainGenerator:
     target: unity coordinate system (x=east, y=up, z=north)
     """
 
-    def __init__(self):
-        pass
-
-    def generate_mesh(
-        self, elevation_data: np.ndarray, bounds: tuple, resolution: float = 30.0, generate_uvs: bool = True
-    ) -> trimesh.Trimesh:
+    def generate_mesh(self, elevation_data: np.ndarray, bounds: tuple, generate_uvs: bool = True) -> trimesh.Trimesh:
         """
         generate terrain mesh from elevation data
 
         args:
             elevation_data: 2d numpy array of elevation values (meters)
             bounds: (west, south, east, north) in degrees
-            resolution: resolution in meters (default: 30m for mapbox)
             generate_uvs: whether to generate uv texture coordinates
 
         returns:

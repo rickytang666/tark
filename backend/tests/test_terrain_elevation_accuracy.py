@@ -44,7 +44,7 @@ def test_terrain_corner_elevations():
     # generate terrain mesh
     terrain_gen = TerrainGenerator()
     bounds = (bbox["west"], bbox["south"], bbox["east"], bbox["north"])
-    terrain_mesh = terrain_gen.generate_mesh(elevation_data, bounds, resolution=30.0)
+    terrain_mesh = terrain_gen.generate_mesh(elevation_data, bounds)
 
     vertices = terrain_mesh.vertices
 
@@ -127,7 +127,7 @@ def test_terrain_all_vertices_match_mapbox():
     # generate terrain mesh
     terrain_gen = TerrainGenerator()
     bounds = (bbox["west"], bbox["south"], bbox["east"], bbox["north"])
-    terrain_mesh = terrain_gen.generate_mesh(elevation_data, bounds, resolution=30.0)
+    terrain_mesh = terrain_gen.generate_mesh(elevation_data, bounds)
 
     vertices = terrain_mesh.vertices
 

@@ -75,7 +75,6 @@ class MeshGenerator:
         terrain_mesh = terrain_gen.generate_mesh(
             elevation_data=elevation_data,
             bounds=(west, south, east, north),
-            resolution=30.0,
             generate_uvs=include_textures,
         )
 
