@@ -44,7 +44,7 @@ Takes 30-120 seconds depending on area size.
 You need:
 
 - Python 3.13+
-- Node.js 18+
+- Node.js 20.9+
 - pnpm
 - Redis (for job persistence)
 - Mapbox API token (free tier at https://account.mapbox.com/access-tokens/)
