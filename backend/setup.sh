@@ -36,6 +36,6 @@ if [ ! -f ".env" ]; then
 fi
 
 echo -e "\n${GREEN}✅ Done!${NC}\n"
-echo -e "Test: ${BLUE}uv run python tests/test_mapbox.py${NC}"
+echo -e "Test: ${BLUE}uv run pytest${NC}"
 echo -e "Run:  ${BLUE}uv run uvicorn app.main:app${NC}"
 

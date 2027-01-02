@@ -30,13 +30,13 @@ uv run uvicorn app.main:app --reload
 ## testing
 
 ```bash
-# run verification scripts
-uv run python scripts/verify_async.py
-uv run python scripts/verify_rate_limit.py
+uv run pytest
+```
 
-# run unit tests
-uv run python tests/test_mapbox.py
-uv run python tests/test_overpass.py
+no redis, mapbox token or network needed. to run one file:
+
+```bash
+uv run pytest tests/test_mapbox.py
 ```
 
 ## features
@@ -84,7 +84,7 @@ backend/
 ├── app/
 │   ├── main.py          # fastapi app + routes
 │   └── generator.py     # mesh generation pipeline
-├── scripts/             # verification scripts
+├── scripts/             # mesh and test data tools
 ├── tests/               # unit tests
 ├── docs/                # technical documentation
 └── temp/                # temporary file storage
