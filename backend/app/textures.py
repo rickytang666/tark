@@ -2,7 +2,6 @@
 satellite imagery for the terrain texture
 """
 
-import os
 from io import BytesIO
 
 import requests
@@ -35,8 +34,7 @@ class MapboxSatelliteFetcher:
         west: float,
         width: int = 2048,
         height: int = 2048,
-        output_path: str | None = None,
-    ) -> tuple[Image.Image, str | None]:
+    ) -> Image.Image:
         """
         fetch satellite imagery for bounding box
 
@@ -47,10 +45,9 @@ class MapboxSatelliteFetcher:
             west: west longitude
             width: image width in pixels (max 1280 for free tier)
             height: image height in pixels (max 1280 for free tier)
-            output_path: optional path to save the image
 
         returns:
-            tuple of (pil image, output_path)
+            pil image
         """
         # mapbox static api endpoint
         # format: /styles/v1/{username}/{style_id}/static/{bbox}/{width}x{height}
@@ -67,15 +64,7 @@ class MapboxSatelliteFetcher:
             response = requests.get(url, params=params, timeout=30)
             response.raise_for_status()
 
-            # load image from response
-            image = Image.open(BytesIO(response.content))
-
-            # save if output path provided
-            if output_path:
-                os.makedirs(os.path.dirname(output_path), exist_ok=True)
-                image.save(output_path, format="PNG")
-
-            return image, output_path
+            return Image.open(BytesIO(response.content))
 
         except requests.exceptions.RequestException as e:
             # from None, so a traceback can't print the original error and its url

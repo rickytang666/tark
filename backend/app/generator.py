@@ -41,7 +41,7 @@ class MeshGenerator:
         zoom_level: int = 12,
         texture_max_dimension: int = 1280,
         progress_callback: Callable[[int, str], None] | None = None,
-    ) -> tuple[str, str | None, list[str]]:
+    ) -> tuple[str, str | None]:
         report_progress = progress_callback or (lambda percent, message: None)
 
         print("\n" + "=" * 60)
@@ -71,14 +71,12 @@ class MeshGenerator:
 
         print(f"  terrain: {len(terrain_mesh.vertices)} vertices")
 
-        terrain_texture_path = None
+        terrain_image = None
         if include_textures:
             print("[2/5] fetching satellite imagery...")
             report_progress(30, "fetching imagery...")
 
-            terrain_texture_path = self._apply_satellite_texture(
-                terrain_mesh, north, south, east, west, texture_max_dimension
-            )
+            terrain_image = self._apply_satellite_texture(terrain_mesh, north, south, east, west, texture_max_dimension)
 
         valid_building_meshes = []
 
@@ -110,11 +108,11 @@ class MeshGenerator:
             print(f"  merging {len(valid_building_meshes)} buildings...")
             combined_buildings = trimesh.util.concatenate(valid_building_meshes)
 
-            if terrain_texture_path:
+            if terrain_image:
                 # the terrain image, which has the grey swatch the building uvs point at
                 combined_buildings.visual = trimesh.visual.TextureVisuals(
                     uv=combined_buildings.visual.uv,
-                    image=Image.open(terrain_texture_path),
+                    image=terrain_image,
                 )
             else:
                 combined_buildings.visual.material = trimesh.visual.material.SimpleMaterial(
@@ -138,13 +136,12 @@ class MeshGenerator:
 
         report_progress(100, "Done")
 
-        texture_files = [terrain_texture_path] if terrain_texture_path else []
-        return obj_path, mtl_path, texture_files
+        return obj_path, mtl_path
 
     def _apply_satellite_texture(
         self, terrain_mesh: trimesh.Trimesh, north: float, south: float, east: float, west: float, max_dimension: int
-    ) -> str | None:
-        """texture the terrain with satellite imagery and return the image path, or None if the download failed"""
+    ) -> Image.Image | None:
+        """texture the terrain with satellite imagery and return the image, or None if the download failed"""
         # match the area's shape, so the image isn't stretched
         w_meters, h_meters = approx_bbox_size(north, south, east, west)
         aspect = w_meters / h_meters if h_meters > 0 else 1.0
@@ -155,20 +152,21 @@ class MeshGenerator:
             height = max_dimension
             width = int(max_dimension * aspect)
 
-        texture_path = None
         try:
-            _, texture_path = MapboxSatelliteFetcher(self.mapbox_token).fetch_satellite_image(
-                north, south, east, west, width, height, os.path.join(self.temp_dir, "terrain_texture.png")
+            image = MapboxSatelliteFetcher(self.mapbox_token).fetch_satellite_image(
+                north, south, east, west, width, height
             )
-            img = Image.open(texture_path)
+            # a copy forgets the download's file format, so trimesh always exports a png
+            image = image.copy()
 
             # every building face maps near uv (0, 0), the bottom-left of the image, so paint a grey swatch there
             swatch_size = 32
-            ImageDraw.Draw(img).rectangle([0, img.height - swatch_size, swatch_size, img.height], fill=(140, 140, 140))
-            img.save(texture_path)
+            ImageDraw.Draw(image).rectangle(
+                [0, image.height - swatch_size, swatch_size, image.height], fill=(140, 140, 140)
+            )
 
-            terrain_mesh.visual = trimesh.visual.TextureVisuals(uv=terrain_mesh.visual.uv, image=img)
+            terrain_mesh.visual = trimesh.visual.TextureVisuals(uv=terrain_mesh.visual.uv, image=image)
+            return image
         except Exception as e:
             logger.warning("texture_failed", extra={"error": str(e)}, exc_info=True)
-
-        return texture_path
+            return None

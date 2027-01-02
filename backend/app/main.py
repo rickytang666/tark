@@ -270,16 +270,12 @@ def _count_vertices(job_id: str, obj_path: str) -> int:
         return 0
 
 
-def _zip_outputs(job_id: str, obj_path: str, mtl_path: str | None, texture_files: list[str]) -> str:
+def _zip_outputs(job_id: str, obj_path: str, mtl_path: str | None) -> str:
     """zip the generated files into TEMP_DIR and return the zip path"""
     files_to_zip = [obj_path]
 
     if mtl_path and os.path.exists(mtl_path):
         files_to_zip.append(mtl_path)
-
-    for texture_path in texture_files:
-        if os.path.exists(texture_path):
-            files_to_zip.append(texture_path)
 
     # trimesh names the materials it exports itself, so look for them on disk
     obj_dir = os.path.dirname(obj_path)
@@ -319,7 +315,7 @@ def _run_generation_sync(job_id: str, bbox: BoundingBox, quality: MeshQuality, m
         logger.info("job_started", extra={"job_id": job_id, "bbox": bbox.model_dump()})
 
         generator = MeshGenerator(job_dir, mapbox_token)
-        obj_path, mtl_path, texture_files = generator.generate(
+        obj_path, mtl_path = generator.generate(
             north=bbox.north,
             south=bbox.south,
             east=bbox.east,
@@ -335,7 +331,7 @@ def _run_generation_sync(job_id: str, bbox: BoundingBox, quality: MeshQuality, m
             raise FileNotFoundError("generated file not found")
 
         vertex_count = _count_vertices(job_id, obj_path)
-        zip_path = _zip_outputs(job_id, obj_path, mtl_path, texture_files)
+        zip_path = _zip_outputs(job_id, obj_path, mtl_path)
 
         try:
             shutil.rmtree(job_dir)
