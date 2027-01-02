@@ -33,10 +33,11 @@ lib/
 ## scripts
 
 ```bash
-npm run dev        # dev server (turbopack)
-npm run build      # production build
-npm run lint       # eslint
-npm run type-check # typescript check
+npm run dev           # dev server (turbopack)
+npm run build         # production build
+npm run lint          # biome
+npm run react-doctor  # react checks
+npm run type-check    # typescript check
 ```
 
 ## api client

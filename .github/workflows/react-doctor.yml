@@ -1,0 +1,32 @@
+name: react-doctor
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  statuses: write
+
+concurrency:
+  group: react-doctor-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  react-doctor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # without full history it reports old issues too, not only the ones the PR adds
+          fetch-depth: 0
+      - uses: millionco/react-doctor@v2
+        with:
+          directory: frontend
+          blocking: error
+          # keep the same as the react-doctor script in frontend/package.json
+          version: "0.9.23"
