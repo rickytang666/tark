@@ -29,10 +29,13 @@ def fail_to_connect(url, params=None, **kwargs):
     raise requests.ConnectionError(f"Max retries exceeded with url: {full_url}")
 
 
-failures = pytest.mark.parametrize("fake_get, reason", [
-    pytest.param(fail_with_401, "401", id="http error"),
-    pytest.param(fail_to_connect, "ConnectionError", id="connection error"),
-])
+failures = pytest.mark.parametrize(
+    "fake_get, reason",
+    [
+        pytest.param(fail_with_401, "401", id="http error"),
+        pytest.param(fail_to_connect, "ConnectionError", id="connection error"),
+    ],
+)
 
 
 @failures

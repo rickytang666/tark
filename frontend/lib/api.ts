@@ -84,7 +84,7 @@ export async function getProgress(jobId: string): Promise<ProgressInfo> {
 export async function generateMesh(
   bbox: BoundingBox,
   quality: MeshQuality = "medium",
-  onProgress?: (progress: ProgressInfo) => void
+  onProgress?: (progress: ProgressInfo) => void,
 ): Promise<void> {
   try {
     // 1. Kick off the generation job
@@ -134,12 +134,16 @@ export async function generateMesh(
 
     // Get filename from response headers or use default
     const contentDisposition = downloadResponse.headers.get(
-      "content-disposition"
+      "content-disposition",
     );
     // Regex matches: filename="tark.zip" -> captures tark.zip
     // Non-greedy capture inside quotes, or non-quoted string
-    const filenameMatch = contentDisposition?.match(/filename=(?:"([^"]+)"|([^;]+))/i);
-    const filename = filenameMatch ? (filenameMatch[1] || filenameMatch[2]) : "tark.zip";
+    const filenameMatch = contentDisposition?.match(
+      /filename=(?:"([^"]+)"|([^;]+))/i,
+    );
+    const filename = filenameMatch
+      ? filenameMatch[1] || filenameMatch[2]
+      : "tark.zip";
 
     // Download file
     const blob = await downloadResponse.blob();

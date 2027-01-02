@@ -10,7 +10,7 @@
   .animate-in {
     animation: animate-in 0.3s ease-out;
   }
-  
+
   @keyframes animate-in {
     from {
       opacity: 0;
@@ -21,11 +21,11 @@
       transform: translateY(0);
     }
   }
-  
+
   .fade-in {
     animation: fade-in 0.3s ease-out;
   }
-  
+
   @keyframes fade-in {
     from {
       opacity: 0;
@@ -34,11 +34,11 @@
       opacity: 1;
     }
   }
-  
+
   .slide-in-from-top-2 {
     animation: slide-in-from-top-2 0.3s ease-out;
   }
-  
+
   @keyframes slide-in-from-top-2 {
     from {
       transform: translateY(-8px);

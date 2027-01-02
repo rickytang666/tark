@@ -29,6 +29,9 @@ dev = [
     "ruff>=0.17.8",
 ]
 
+[tool.ruff]
+line-length = 120
+
 [tool.ruff.lint]
 # broken by existing code, delete a rule from here once its findings are fixed
 ignore = [

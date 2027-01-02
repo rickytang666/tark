@@ -140,10 +140,10 @@ export default function DownloadButton({ bounds }: DownloadButtonProps) {
                 {selectedOption.zoom === 11
                   ? "60"
                   : selectedOption.zoom === 12
-                  ? "30"
-                  : selectedOption.zoom === 13
-                  ? "15"
-                  : "7.5"}
+                    ? "30"
+                    : selectedOption.zoom === 13
+                      ? "15"
+                      : "7.5"}
                 m terrain resolution
               </p>
             </div>
