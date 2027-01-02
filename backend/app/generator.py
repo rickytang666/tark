@@ -4,7 +4,6 @@ orchestrates the entire process from bbox to 3d mesh
 """
 
 import logging
-import math
 import os
 from collections.abc import Callable
 
@@ -16,6 +15,7 @@ from app.fetchers.mapbox import MapboxTerrainFetcher
 from app.fetchers.overpass import OverpassFetcher
 from app.terrain import TerrainGenerator
 from app.textures import MapboxSatelliteFetcher
+from app.utils.coords import approx_bbox_size
 from app.utils.mesh import export_obj
 
 logger = logging.getLogger(__name__)
@@ -96,11 +96,7 @@ class MeshGenerator:
             sat_fetcher = MapboxSatelliteFetcher(self.mapbox_token)
 
             # Aspect Ratio Calculation for minimal distortion
-            lat_dist = north - south
-            lon_dist = east - west
-            # approximate meters (simple spherical assumption for ratio)
-            h_meters = lat_dist * 111000
-            w_meters = lon_dist * 111000 * math.cos(math.radians(center_lat))
+            w_meters, h_meters = approx_bbox_size(north, south, east, west)
             aspect = w_meters / h_meters if h_meters > 0 else 1.0
 
             if aspect >= 1.0:

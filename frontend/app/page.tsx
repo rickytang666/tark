@@ -4,6 +4,7 @@ import { useState } from "react";
 import dynamic from "next/dynamic";
 import AreaPreview from "@/components/AreaPreview";
 import DownloadButton from "@/components/DownloadButton";
+import type { BoundingBox } from "@/lib/api";
 
 // dynamic import to avoid SSR issues with leaflet
 const MapSelector = dynamic(() => import("@/components/MapSelector"), {
@@ -19,12 +20,7 @@ const MapSelector = dynamic(() => import("@/components/MapSelector"), {
 });
 
 export default function Home() {
-  const [bounds, setBounds] = useState<{
-    north: number;
-    south: number;
-    east: number;
-    west: number;
-  } | null>(null);
+  const [bounds, setBounds] = useState<BoundingBox | null>(null);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-neutral-950 via-neutral-950 to-neutral-900 px-4 py-12 text-neutral-100">

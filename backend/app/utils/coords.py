@@ -11,8 +11,18 @@ this is a left-handed coordinate system standard for unity.
 origin (0,0,0) is defined as the center lat/lon of the requested area.
 """
 
+import math
+
 import numpy as np
 import pyproj
+
+
+def approx_bbox_size(north: float, south: float, east: float, west: float) -> tuple[float, float]:
+    """approximate (width, height) of a bounding box in meters, for limits and ratios, not for placing vertices"""
+    center_lat = (north + south) / 2
+    width = (east - west) * 111000 * math.cos(math.radians(center_lat))
+    height = (north - south) * 111000  # 1 degree of latitude is about 111 km
+    return width, height
 
 
 class CoordinateTransformer:

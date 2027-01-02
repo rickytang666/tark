@@ -6,7 +6,6 @@ generates game-ready 3d meshes from real-world locations
 import asyncio
 import json
 import logging
-import math
 import os
 import uuid
 import zipfile
@@ -25,6 +24,7 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 
 from app.generator import MeshGenerator
+from app.utils.coords import approx_bbox_size
 
 # load environment variables from .env file
 load_dotenv()
@@ -149,15 +149,7 @@ class BoundingBox(BaseModel):
         if self.east <= self.west:
             raise ValueError("east must be greater than west")
 
-        # calculate approximate dimensions in meters
-        # see docs/logic/coordinates.md for math details
-        lat_diff = self.north - self.south
-        lng_diff = self.east - self.west
-
-        # at mid-latitude, convert degrees to meters
-        center_lat = (self.north + self.south) / 2
-        lat_meters = lat_diff * 111000  # 1 degree lat approx 111km
-        lng_meters = lng_diff * 111000 * abs(math.cos(math.radians(center_lat)))
+        lng_meters, lat_meters = approx_bbox_size(self.north, self.south, self.east, self.west)
 
         # minimum: 1km x 1km (prevents mapbox tile issues)
         if lat_meters < 1000 or lng_meters < 1000:

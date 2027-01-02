@@ -5,18 +5,14 @@ import {
   generateMesh,
   validateBboxSize,
   getQualityOptions,
+  type BoundingBox,
   type MeshQuality,
   type QualityOption,
   type ProgressInfo,
 } from "@/lib/api";
 
 interface DownloadButtonProps {
-  bounds: {
-    north: number;
-    south: number;
-    east: number;
-    west: number;
-  } | null;
+  bounds: BoundingBox | null;
 }
 
 export default function DownloadButton({ bounds }: DownloadButtonProps) {

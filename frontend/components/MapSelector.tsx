@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   MapContainer,
   TileLayer,
@@ -9,14 +9,10 @@ import {
 } from "react-leaflet";
 import { LatLngBounds, type LatLng } from "leaflet";
 import "leaflet/dist/leaflet.css";
+import type { BoundingBox } from "@/lib/api";
 
 interface MapSelectorProps {
-  onBoundsChange?: (bounds: {
-    north: number;
-    south: number;
-    east: number;
-    west: number;
-  }) => void;
+  onBoundsChange?: (bounds: BoundingBox) => void;
 }
 
 function BoundsSelector({ onBoundsChange }: MapSelectorProps) {
@@ -74,25 +70,6 @@ function BoundsSelector({ onBoundsChange }: MapSelectorProps) {
 }
 
 export default function MapSelector({ onBoundsChange }: MapSelectorProps) {
-  const [isMounted, setIsMounted] = useState(false);
-
-  useEffect(() => {
-    // mount check for leaflet (client-side only)
-    const timer = setTimeout(() => setIsMounted(true), 0);
-    return () => clearTimeout(timer);
-  }, []);
-
-  if (!isMounted) {
-    return (
-      <div className="h-[500px] w-full rounded-lg border border-neutral-800 bg-neutral-900/50 backdrop-blur flex items-center justify-center">
-        <div className="flex items-center gap-3">
-          <div className="h-4 w-4 animate-spin rounded-full border-2 border-neutral-600 border-t-neutral-400"></div>
-          <p className="text-sm text-neutral-400">loading map...</p>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="group relative h-[500px] w-full rounded-lg overflow-hidden border border-neutral-800 shadow-2xl transition hover:border-neutral-700 hover:shadow-blue-900/20">
       <div className="absolute inset-0 bg-gradient-to-br from-blue-500/5 to-purple-500/5 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-10"></div>
