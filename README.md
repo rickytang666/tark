@@ -45,6 +45,7 @@ You need:
 
 - Python 3.13+
 - Node.js 18+
+- pnpm
 - Redis (for job persistence)
 - Mapbox API token (free tier at https://account.mapbox.com/access-tokens/)
 
@@ -62,8 +63,8 @@ uv run uvicorn app.main:app --reload  # runs on :8000
 
 ```bash
 cd frontend
-npm install
-npm run dev  # runs on :3000
+pnpm install
+pnpm dev  # runs on :3000
 ```
 
 Open localhost:3000, shift+drag on the map, hit generate.
