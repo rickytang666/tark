@@ -52,13 +52,10 @@ class MeshGenerator:
 
         report_progress(0, "starting generation...")
 
-        # Central Definition of Origin
+        # terrain.py derives the same center from the bounds, so buildings and terrain share an origin
         center_lat = (north + south) / 2
         center_lon = (east + west) / 2
 
-        # ---------------------------------------------------------
-        # 1. GENERATE TERRAIN
-        # ---------------------------------------------------------
         print("[1/5] fetching elevation & building terrain...")
         report_progress(10, "building terrain...")
 
@@ -68,7 +65,6 @@ class MeshGenerator:
         )
 
         terrain_gen = TerrainGenerator()
-        # Terrain is generated already centered at (0,0) via CoordinateTransformer
         terrain_mesh = terrain_gen.generate_mesh(
             elevation_data=elevation_data,
             bounds=(west, south, east, north),
@@ -81,9 +77,6 @@ class MeshGenerator:
             print("  [debug] exporting terrain_only.obj")
             export_obj(terrain_mesh, os.path.join(self.temp_dir, "debug_terrain_only"))
 
-        # ---------------------------------------------------------
-        # 2. FETCH & APPLY SATELLITE TEXTURE
-        # ---------------------------------------------------------
         terrain_texture_path = None
         if include_textures:
             print("[2/5] fetching satellite imagery...")
@@ -93,9 +86,6 @@ class MeshGenerator:
                 terrain_mesh, north, south, east, west, texture_max_dimension
             )
 
-        # ---------------------------------------------------------
-        # 3. BUILDINGS
-        # ---------------------------------------------------------
         valid_building_meshes = []
 
         if include_buildings:
@@ -108,71 +98,47 @@ class MeshGenerator:
             print(f"  found {len(buildings_data)} footprints")
 
             if buildings_data:
-                # Initialize Extruder with SAME center
                 extruder = BuildingExtruder(center_lat, center_lon, terrain_mesh)
                 building_meshes = extruder.extrude_buildings(buildings_data)
 
-                # filter out None values (failed buildings)
                 valid_building_meshes = [m for m in building_meshes if m is not None]
 
                 print(f"  generated {len(valid_building_meshes)} buildings")
 
                 if debug and valid_building_meshes:
                     print(f"  [debug] exporting {len(valid_building_meshes)} buildings to debug_buildings_only.obj")
-                    # Temporarily merge just buildings for debug export
-                    # We accept the cost of an extra merge for debugging safety
                     debug_buildings = trimesh.util.concatenate(valid_building_meshes)
                     export_obj(debug_buildings, os.path.join(self.temp_dir, "debug_buildings_only"))
 
-        # ---------------------------------------------------------
-        # 4. PREPARE SCENE
-        # ---------------------------------------------------------
         print("[4/5] preparing scene...")
         report_progress(80, "preparing scene...")
 
         scene = trimesh.Scene()
 
-        # Add Terrain (Verified Texture is Set)
-        # Note: Terrain UVs map to the satellite image
         scene.add_geometry(terrain_mesh, node_name="Terrain", geom_name="Terrain")
 
         if valid_building_meshes:
-            # Consolidate buildings into one mesh for easier handling
             print(f"  merging {len(valid_building_meshes)} buildings...")
             combined_buildings = trimesh.util.concatenate(valid_building_meshes)
 
             if terrain_texture_path:
-                # Assign the SHARED Texture (with Grey Swatch)
+                # the terrain image, which has the grey swatch the building uvs point at
                 combined_buildings.visual = trimesh.visual.TextureVisuals(
-                    uv=combined_buildings.visual.uv,  # Preserves the UVs we calculated in buildings.py
+                    uv=combined_buildings.visual.uv,
                     image=Image.open(terrain_texture_path),
                 )
             else:
-                # Fallback to Grey Color if no texture
                 combined_buildings.visual.material = trimesh.visual.material.SimpleMaterial(
                     diffuse=(128, 128, 128, 255)
                 )
 
             scene.add_geometry(combined_buildings, node_name="Buildings", geom_name="Buildings")
 
-        # ---------------------------------------------------------
-        # 5. EXPORT
-        # ---------------------------------------------------------
         print("[5/5] exporting scene...")
         report_progress(90, "exporting...")
 
-        # Texture Handling
-        # If terrain has a texture image, ensure it survives export.
-        # Trimesh Scene export handles this better than explicit merge.
-
-        output_path = os.path.join(self.temp_dir, "scene.obj")
-
-        # Export
-        # Trimesh export_scene_obj returns bytes or string depending on params?
-        # The export() method on scene dispatches based on file extension.
-        scene.export(output_path, file_type="obj", include_normals=True)
-
-        obj_path = output_path
+        obj_path = os.path.join(self.temp_dir, "scene.obj")
+        scene.export(obj_path, file_type="obj", include_normals=True)
 
         mtl_path = obj_path.replace(".obj", ".mtl")
         if not os.path.exists(mtl_path):
@@ -207,7 +173,7 @@ class MeshGenerator:
             )
             img = Image.open(texture_path)
 
-            # every building face maps to uv (0, 0), the bottom-left of the image, so paint a grey swatch there
+            # every building face maps near uv (0, 0), the bottom-left of the image, so paint a grey swatch there
             swatch_size = 32
             ImageDraw.Draw(img).rectangle([0, img.height - swatch_size, swatch_size, img.height], fill=(140, 140, 140))
             img.save(texture_path)

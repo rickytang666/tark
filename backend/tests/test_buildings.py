@@ -75,20 +75,8 @@ def test_extrude_with_terrain(center_coords, simple_building_data):
 
     terrain_gen = TerrainGenerator()
     terrain_mesh = terrain_gen.generate_mesh(elevation_data, bounds)
-    # Be careful: TerrainGenerator generates Y-up vertices.
-    # We should NOT manually center it here because BuildingExtruder expects absolute coords relative to its own transformer?
-    # Wait, BuildingExtruder uses its own transformer.
-    # And TerrainGenerator creates vertices based on ITS own transformer.
-    # If we pass different center lat/lon to both, they won't align.
-    # But TerrainGenerator calculates its own center from bounds.
-    # BuildingExtruder takes explicit center.
-    # To make them match, we should align them.
 
-    # Let's inspect how they align.
-    # TerrainGenerator center: mid of bounds.
-    # Bounds: (lon-0.01, lat-0.01, lon+0.01, lat+0.01) -> center is (lat, lon) which matches our fixture.
-    # So they should align perfectly.
-
+    # lat, lon is the middle of the bounds, so the terrain and the building share an origin
     extruder = BuildingExtruder(lat, lon, terrain_mesh=terrain_mesh)
     meshes = extruder.extrude_buildings(simple_building_data)
 

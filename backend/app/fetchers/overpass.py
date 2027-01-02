@@ -192,7 +192,7 @@ class OverpassFetcher:
         if not outer_ways:
             return None
 
-        # parse all outer ways (not just first!) to preserve complex shapes
+        # an l or u shaped building can be split over several outer ways
         all_outer_coordinates = []
         for outer_way_member in outer_ways:
             way_id = outer_way_member["ref"]
@@ -230,7 +230,7 @@ class OverpassFetcher:
             "id": relation["id"],
             "type": "relation",
             "coordinates": coordinates,
-            "holes": holes,  # new: support for courtyards
+            "holes": holes,
             "building_type": building_type,
             "height": height,
             "levels": levels,

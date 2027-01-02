@@ -20,8 +20,6 @@ def export_obj(mesh: trimesh.Trimesh, output_path: str, include_normals: bool = 
     """
     obj_path = f"{output_path}.obj"
 
-    # export with trimesh
-    # if a filename is provided, trimesh writes to disk and returns the exported bytes or None
     mesh.export(obj_path, file_type="obj", include_normals=include_normals)
 
     return obj_path

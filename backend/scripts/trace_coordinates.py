@@ -123,7 +123,7 @@ def trace_pipeline():
     print(f"  north  -> x={x_north:.2f}, z={z_north:.2f} (expected: 0, >0)")
 
     x_east, z_east = transformer.latlon_to_local(center_lat, east)
-    print(f"  east   -> x={x_east:.2f}, z={z_east:.2f} (expected: >0, 0)")
+    print(f"  east   -> x={x_east:.2f}, z={z_east:.2f} (expected: <0, 0)")
 
     # check vertex 0 transform
     x_v0, z_v0 = transformer.latlon_to_local(south, west)

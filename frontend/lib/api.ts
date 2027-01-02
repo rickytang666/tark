@@ -41,7 +41,7 @@ export async function getQualityOptions(): Promise<QualityOptionsResponse> {
 export interface ProgressInfo {
   percent: number;
   message: string;
-  status: "processing" | "complete" | "error";
+  status: "queued" | "processing" | "complete" | "error";
 }
 
 /**

@@ -12,7 +12,7 @@ from app.utils.coords import CoordinateTransformer
 class TerrainGenerator:
     """
     generates terrain mesh from elevation data
-    target: unity coordinate system (x=east, y=up, z=north)
+    axes as in app/utils/coords.py (y up, east is negative x)
     """
 
     def generate_mesh(self, elevation_data: np.ndarray, bounds: tuple, generate_uvs: bool = True) -> trimesh.Trimesh:
@@ -42,14 +42,11 @@ class TerrainGenerator:
         transformer = CoordinateTransformer(center_lat, center_lon)
 
         # 2. generate lat/lon grid
-        # note: mapbox elevation data usually comes ordered from north to south (rows)
-        # and west to east (cols)
         lats = np.linspace(south, north, rows)
         lons = np.linspace(west, east, cols)
         lon_grid, lat_grid = np.meshgrid(lons, lats)
 
         # 3. transform to local coordinates (meters)
-        # x = easting (positive), z = northing (positive)
         x_grid, z_grid = transformer.latlon_array_to_local(lat_grid, lon_grid)
 
         # 4. create vertices (x, y, z)
@@ -139,26 +136,19 @@ class TerrainGenerator:
 
     def _generate_faces(self, rows: int, cols: int) -> np.ndarray:
         """
-        generate triangle faces for a regular grid
-        standard counter-clockwise winding order
+        generate two triangles per grid cell, wound so the normals point up
         """
         faces = []
 
         for r in range(rows - 1):
             for c in range(cols - 1):
-                # vertex indices for current cell
-                # grid is flattened row by row
-                v0 = r * cols + c  # top-left
-                v1 = r * cols + (c + 1)  # top-right
-                v2 = (r + 1) * cols + c  # bottom-left
-                v3 = (r + 1) * cols + (c + 1)  # bottom-right
+                # row 0 is the south edge
+                v0 = r * cols + c  # southwest
+                v1 = r * cols + (c + 1)  # southeast
+                v2 = (r + 1) * cols + c  # northwest
+                v3 = (r + 1) * cols + (c + 1)  # northeast
 
-                # two triangles per cell
-                # Reversed winding to fix "facing core" issue
-                # 1. top-left -> top-right -> bottom-left
                 faces.append([v0, v1, v2])
-
-                # 2. top-right -> bottom-right -> bottom-left
                 faces.append([v1, v3, v2])
 
         return np.array(faces)

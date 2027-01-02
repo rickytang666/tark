@@ -105,10 +105,10 @@ def get_job_progress(job_id: str) -> dict | None:
 class MeshQuality(str, Enum):
     """mesh detail quality levels (within mapbox free tier limits)"""
 
-    LOW = "low"  # zoom=11, faster, ~60m resolution, 512x512 texture
-    MEDIUM = "medium"  # zoom=12, balanced, ~30m resolution, 1024x1024 texture (default)
-    HIGH = "high"  # zoom=13, detailed, ~15m resolution, 1280x1280 texture
-    ULTRA = "ultra"  # zoom=14, very detailed, ~7.5m resolution, 1280x1280 texture
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    ULTRA = "ultra"
 
 
 # quality settings mapping
@@ -163,8 +163,6 @@ class BoundingBox(BaseModel):
         # maximum: 5km x 5km (prevents timeout/memory issues)
         if lat_meters > 5000 or lng_meters > 5000:
             raise ValueError(f"area too large: {lat_meters:.0f}m x {lng_meters:.0f}m. maximum is 5km x 5km.")
-
-        return True
 
 
 @app.get("/")
@@ -313,17 +311,13 @@ def _run_generation_sync(job_id: str, bbox: BoundingBox, quality: MeshQuality, m
     os.makedirs(job_dir, exist_ok=True)
 
     try:
-        # get quality settings
         quality_config = QUALITY_SETTINGS[quality]
 
-        # progress callback
         def update_progress(percent: int, message: str):
             set_job_progress(job_id, {"percent": percent, "message": message, "status": "processing"})
 
-        logger.info("job_started", extra={"job_id": job_id, "bbox": bbox.dict()})
+        logger.info("job_started", extra={"job_id": job_id, "bbox": bbox.model_dump()})
 
-        # generate mesh
-        # use job_dir to avoid collisions
         generator = MeshGenerator(job_dir, mapbox_token)
         obj_path, mtl_path, texture_files = generator.generate(
             north=bbox.north,
@@ -337,20 +331,17 @@ def _run_generation_sync(job_id: str, bbox: BoundingBox, quality: MeshQuality, m
             progress_callback=update_progress,
         )
 
-        # verify obj file exists
         if not os.path.exists(obj_path):
             raise FileNotFoundError("generated file not found")
 
         vertex_count = _count_vertices(job_id, obj_path)
         zip_path = _zip_outputs(job_id, obj_path, mtl_path, texture_files)
 
-        # cleanup raw files
         try:
             shutil.rmtree(job_dir)
         except OSError as e:
             logger.warning("cleanup_warning", extra={"job_id": job_id, "error": str(e)})
 
-        # mark as complete
         set_job_progress(job_id, {"percent": 100, "message": "complete!", "status": "complete", "file_path": zip_path})
 
         elapsed = time.time() - start_time

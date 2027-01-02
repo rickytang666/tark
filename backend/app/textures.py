@@ -37,7 +37,7 @@ class MapboxSatelliteFetcher:
         width: int = 2048,
         height: int = 2048,
         output_path: str | None = None,
-    ) -> tuple[Image.Image, str]:
+    ) -> tuple[Image.Image, str | None]:
         """
         fetch satellite imagery for bounding box
 
@@ -51,7 +51,7 @@ class MapboxSatelliteFetcher:
             output_path: optional path to save the image
 
         returns:
-            tuple of (pil image, saved_path)
+            tuple of (pil image, output_path)
         """
         # mapbox static api endpoint
         # format: /styles/v1/{username}/{style_id}/static/{bbox}/{width}x{height}
@@ -76,7 +76,7 @@ class MapboxSatelliteFetcher:
                 os.makedirs(os.path.dirname(output_path), exist_ok=True)
                 image.save(output_path, format="PNG")
 
-            return image, output_path if output_path else None
+            return image, output_path
 
         except requests.exceptions.RequestException as e:
             # from None, so a traceback can't print the original error and its url

@@ -15,6 +15,41 @@ interface DownloadButtonProps {
   bounds: BoundingBox | null;
 }
 
+// shown when the backend is unreachable
+const FALLBACK_QUALITY_OPTIONS: QualityOption[] = [
+  {
+    value: "low",
+    label: "Low",
+    zoom: 11,
+    description: "Fast, lower detail",
+  },
+  {
+    value: "medium",
+    label: "Medium",
+    zoom: 12,
+    description: "Balanced",
+  },
+  {
+    value: "high",
+    label: "High",
+    zoom: 13,
+    description: "High detail",
+  },
+  {
+    value: "ultra",
+    label: "Ultra",
+    zoom: 14,
+    description: "Ultra detail",
+  },
+];
+
+const TERRAIN_RESOLUTION_METERS: Record<number, string> = {
+  11: "60",
+  12: "30",
+  13: "15",
+  14: "7.5",
+};
+
 export default function DownloadButton({ bounds }: DownloadButtonProps) {
   const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -31,33 +66,7 @@ export default function DownloadButton({ bounds }: DownloadButtonProps) {
       })
       .catch((err) => {
         console.error("Failed to fetch quality options:", err);
-        // Use default options if fetch fails
-        setQualityOptions([
-          {
-            value: "low",
-            label: "Low",
-            zoom: 11,
-            description: "Fast, lower detail",
-          },
-          {
-            value: "medium",
-            label: "Medium",
-            zoom: 12,
-            description: "Balanced",
-          },
-          {
-            value: "high",
-            label: "High",
-            zoom: 13,
-            description: "High detail",
-          },
-          {
-            value: "ultra",
-            label: "Ultra",
-            zoom: 14,
-            description: "Ultra detail",
-          },
-        ]);
+        setQualityOptions(FALLBACK_QUALITY_OPTIONS);
       });
   }, []);
 
@@ -72,9 +81,7 @@ export default function DownloadButton({ bounds }: DownloadButtonProps) {
     setProgress({ percent: 0, message: "Starting...", status: "processing" });
 
     try {
-      await generateMesh(bounds, quality, (progressInfo) => {
-        setProgress(progressInfo);
-      });
+      await generateMesh(bounds, quality, setProgress);
       // file download happens automatically in generateMesh()
     } catch (err) {
       const errorMsg =
@@ -133,15 +140,8 @@ export default function DownloadButton({ bounds }: DownloadButtonProps) {
                 />
               </svg>
               <p className="text-xs text-neutral-600 font-mono">
-                ~
-                {selectedOption.zoom === 11
-                  ? "60"
-                  : selectedOption.zoom === 12
-                    ? "30"
-                    : selectedOption.zoom === 13
-                      ? "15"
-                      : "7.5"}
-                m terrain resolution
+                ~{TERRAIN_RESOLUTION_METERS[selectedOption.zoom]}m terrain
+                resolution
               </p>
             </div>
           </div>
