@@ -1,6 +1,5 @@
 """
-texture generation and fetching for meshes
-handles satellite imagery and procedural textures
+satellite imagery for the terrain texture
 """
 
 import os
@@ -81,42 +80,3 @@ class MapboxSatelliteFetcher:
         except requests.exceptions.RequestException as e:
             # from None, so a traceback can't print the original error and its url
             raise RuntimeError(f"Failed to fetch satellite imagery: {describe_request_error(e)}") from None
-
-
-class TextureGenerator:
-    """
-    generates procedural textures for buildings
-    """
-
-    def __init__(self):
-        pass
-
-    def generate_building_texture(self, building_type: str, width: int = 512, height: int = 512) -> Image.Image:
-        """
-        generate procedural texture for building type
-
-        args:
-            building_type: osm building type (residential, commercial, etc.)
-            width: texture width in pixels
-            height: texture height in pixels
-
-        returns:
-            pil image with procedural texture
-        """
-        # todo: implement procedural texture generation
-        # for now, return solid colors based on type
-
-        color_map = {
-            "residential": (200, 180, 160),  # beige/tan
-            "commercial": (180, 180, 180),  # light grey
-            "industrial": (140, 120, 100),  # brown
-            "retail": (190, 170, 150),  # light tan
-            "office": (160, 160, 170),  # blue-grey
-            "apartments": (210, 190, 170),  # light beige
-            "house": (220, 200, 180),  # cream
-        }
-
-        color = color_map.get(building_type, (180, 180, 180))
-        image = Image.new("RGB", (width, height), color)
-
-        return image

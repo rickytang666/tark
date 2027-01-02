@@ -16,7 +16,6 @@ from app.fetchers.overpass import OverpassFetcher
 from app.terrain import TerrainGenerator
 from app.textures import MapboxSatelliteFetcher
 from app.utils.coords import approx_bbox_size
-from app.utils.mesh import export_obj
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +41,6 @@ class MeshGenerator:
         zoom_level: int = 12,
         texture_max_dimension: int = 1280,
         progress_callback: Callable[[int, str], None] | None = None,
-        debug: bool = False,
     ) -> tuple[str, str | None, list[str]]:
         report_progress = progress_callback or (lambda percent, message: None)
 
@@ -73,10 +71,6 @@ class MeshGenerator:
 
         print(f"  terrain: {len(terrain_mesh.vertices)} vertices")
 
-        if debug:
-            print("  [debug] exporting terrain_only.obj")
-            export_obj(terrain_mesh, os.path.join(self.temp_dir, "debug_terrain_only"))
-
         terrain_texture_path = None
         if include_textures:
             print("[2/5] fetching satellite imagery...")
@@ -104,11 +98,6 @@ class MeshGenerator:
                 valid_building_meshes = [m for m in building_meshes if m is not None]
 
                 print(f"  generated {len(valid_building_meshes)} buildings")
-
-                if debug and valid_building_meshes:
-                    print(f"  [debug] exporting {len(valid_building_meshes)} buildings to debug_buildings_only.obj")
-                    debug_buildings = trimesh.util.concatenate(valid_building_meshes)
-                    export_obj(debug_buildings, os.path.join(self.temp_dir, "debug_buildings_only"))
 
         print("[4/5] preparing scene...")
         report_progress(80, "preparing scene...")
