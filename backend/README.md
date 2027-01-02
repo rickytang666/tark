@@ -56,6 +56,10 @@ uv run pytest tests/test_mapbox.py
 
 ## api
 
+### GET /health
+
+returns 503 with a `reason` when redis is unreachable.
+
 ### POST /generate
 
 generate mesh for bounding box. Returns `job_id`.

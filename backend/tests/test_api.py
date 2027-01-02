@@ -6,6 +6,7 @@ import threading
 from pathlib import Path
 
 import pytest
+import redis
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
@@ -27,12 +28,20 @@ class StubGenerator:
         return str(self.obj_path), None, []
 
 
+class StubRedis:
+    def ping(self):
+        return True
+
+    def setex(self, name, time, value):
+        return True
+
+
 @pytest.fixture(autouse=True)
 def offline(tmp_path, monkeypatch):
     """stub generation and redis, and clear the rate limiter's in-memory counts"""
     monkeypatch.setattr(main, "TEMP_DIR", str(tmp_path))
     monkeypatch.setattr(main, "MeshGenerator", StubGenerator)
-    monkeypatch.setattr(main, "set_job_progress", lambda job_id, data: None)
+    monkeypatch.setattr(main, "redis_client", StubRedis())
     monkeypatch.setenv("MAPBOX_ACCESS_TOKEN", "test-token")
     main.limiter.reset()
     yield
@@ -119,3 +128,56 @@ def test_job_logs_are_json_with_the_job_id(generator, last_message, monkeypatch)
     assert status == 200
     assert set(job_lines) == {"job_started", last_message}
     assert all(line["job_id"] == job_id for line in job_lines.values())
+
+
+@pytest.fixture
+def redis_down(monkeypatch):
+    # nothing listens on port 1, so this fails the way a stopped redis does
+    monkeypatch.setattr(main, "redis_client", redis.Redis(port=1))
+
+
+def test_generate_says_to_start_redis_when_it_is_down(redis_down):
+    status, body = asyncio.run(request(main.app, "POST", "/generate", AREA))
+    detail = json.loads(body)["detail"]
+
+    assert status == 503
+    assert "Redis" in detail
+    assert "redis-server" in detail
+    assert "internal error" not in detail
+
+
+def test_health_reports_redis_down(redis_down):
+    status, body = asyncio.run(request(main.app, "GET", "/health"))
+    health = json.loads(body)
+
+    assert status == 503
+    assert health["status"] == "unhealthy"
+    assert "Redis" in health["reason"]
+
+
+def test_health_reports_healthy_when_redis_is_up():
+    status, body = asyncio.run(request(main.app, "GET", "/health"))
+
+    assert status == 200
+    assert json.loads(body)["status"] == "healthy"
+
+
+def test_generate_says_where_to_set_a_missing_token(monkeypatch):
+    monkeypatch.setenv("MAPBOX_ACCESS_TOKEN", "")
+
+    status, body = asyncio.run(request(main.app, "POST", "/generate", AREA))
+    detail = json.loads(body)["detail"]
+
+    assert status == 500
+    assert "MAPBOX_ACCESS_TOKEN" in detail
+    assert "backend/.env" in detail
+    assert "internal error" not in detail
+
+
+def test_generate_rejects_an_area_that_is_too_small():
+    area = {"bbox": {"north": 43.4601, "south": 43.46, "east": -80.52, "west": -80.54}}
+
+    status, body = asyncio.run(request(main.app, "POST", "/generate", area))
+
+    assert status == 400
+    assert "area too small" in json.loads(body)["detail"]
