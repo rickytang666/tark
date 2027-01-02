@@ -9,13 +9,13 @@
 
 ## bounding box constraints
 
-- **minimum:** 1km × 1km (prevents mapbox tile distortion)
+- **minimum:** 1km × 1km (keeps enough elevation points)
 - **recommended:** 2km × 2km (best balance)
 - **maximum:** 5km × 5km (prevents timeout/memory issues)
 
 ### why 1km minimum?
 
-mapbox tiles cover larger areas than small bboxes. areas <1km may include elevation from outside the requested area, causing unrealistic vertical exaggeration.
+elevation points are ~60m apart on low quality, so a 1km area has about 20 per side. smaller areas would have too few to show the shape of the ground.
 
 ## data sources
 
@@ -70,7 +70,6 @@ for realistic meshes:
 ## known limitations
 
 ### terrain
-- tiles not cropped to exact bbox
 - small areas may show elevation from nearby features
 - 30m resolution misses small details
 

@@ -3,13 +3,12 @@ mapbox terrain-rgb api fetcher
 fetches elevation data from mapbox terrain tiles
 """
 
-import math
 from io import BytesIO
 
 import numpy as np
 import requests
 from PIL import Image
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import gaussian_filter, map_coordinates
 
 from app.utils.request_errors import describe_request_error
 
@@ -63,14 +62,12 @@ class MapboxTerrainFetcher:
             row = []
             for tx in range(min_tile_x, max_tile_x + 1):
                 tile_img = self._fetch_tile(zoom, tx, ty)
-                if tile_img:
-                    row.append(tile_img)
-                    tile_positions.append((tx, ty))
-            if row:
-                tiles.append(row)
-
-        if not tiles:
-            raise ValueError("Failed to fetch any tiles for the given bounding box")
+                if tile_img is None:
+                    # a gap would shift every tile after it, and put the hills in the wrong place
+                    raise ValueError("Couldn't download all the terrain data for this area.")
+                row.append(tile_img)
+                tile_positions.append((tx, ty))
+            tiles.append(row)
 
         # 3. stitch tiles together
         stitched_image = self._stitch_tiles(tiles)
@@ -83,8 +80,8 @@ class MapboxTerrainFetcher:
             elevation_array = self._smooth_elevation(elevation_array)
 
         # 5. crop to exact bounding box
-        elevation_cropped, _ = self._crop_to_bbox(
-            elevation_array, north, south, east, west, min_tile_x, min_tile_y, max_tile_x, max_tile_y, zoom
+        elevation_cropped = self._crop_to_bbox(
+            elevation_array, north, south, east, west, min_tile_x, min_tile_y, tiles[0][0].width, zoom
         )
 
         # 6. prepare metadata
@@ -112,10 +109,14 @@ class MapboxTerrainFetcher:
         returns:
             tuple of (tile_x, tile_y)
         """
-        lat_rad = math.radians(lat)
+        x, y = self._tile_position(lat, lon, zoom)
+        return int(x), int(y)
+
+    def _tile_position(self, lat, lon, zoom: int):
+        """like _lat_lon_to_tile, but keeps the fraction of a tile and also takes arrays"""
         n = 2.0**zoom
-        x = int((lon + 180.0) / 360.0 * n)
-        y = int((1.0 - math.asinh(math.tan(lat_rad)) / math.pi) / 2.0 * n)
+        x = (lon + 180.0) / 360.0 * n
+        y = (1.0 - np.arcsinh(np.tan(np.radians(lat))) / np.pi) / 2.0 * n
         return x, y
 
     def _fetch_tile(self, zoom: int, x: int, y: int) -> Image.Image | None:
@@ -185,25 +186,36 @@ class MapboxTerrainFetcher:
         west: float,
         min_tile_x: int,
         min_tile_y: int,
-        max_tile_x: int,
-        max_tile_y: int,
+        tile_size: int,
         zoom: int,
-    ) -> tuple[np.ndarray, dict]:
+    ) -> np.ndarray:
         """
-        crop elevation array to exact bounding box
+        resample stitched tiles onto a grid that covers exactly the bounding box
 
         args:
             elevation_array: full elevation array from stitched tiles
             north, south, east, west: desired bounding box
-            min_tile_x, min_tile_y, max_tile_x, max_tile_y: tile coordinates
+            min_tile_x, min_tile_y: position of the top-left tile
+            tile_size: width of a tile in pixels
             zoom: zoom level
 
         returns:
-            tuple of (cropped_array, crop_bounds)
+            elevation array, rows north to south and columns west to east, about as dense as the tiles
         """
-        # for mvp, return the full array (cropping can be refined later)
-        # this gives us slightly more area than requested, which is fine
-        return elevation_array, {"north": north, "south": south, "east": east, "west": west}
+
+        def to_pixels(lat, lon):
+            x, y = self._tile_position(lat, lon, zoom)
+            # a pixel's height belongs to its center, hence the half
+            return (x - min_tile_x) * tile_size - 0.5, (y - min_tile_y) * tile_size - 0.5
+
+        left, top = to_pixels(north, west)
+        right, bottom = to_pixels(south, east)
+        rows = int(np.ceil(bottom - top)) + 1
+        cols = int(np.ceil(right - left)) + 1
+
+        # even steps in latitude, because that's how terrain.py places rows; tile rows aren't evenly spaced
+        x, y = to_pixels(np.linspace(north, south, rows), np.linspace(west, east, cols))
+        return map_coordinates(elevation_array, np.meshgrid(y, x, indexing="ij"), order=1, mode="nearest")
 
     def _decode_terrain_rgb(self, image: Image.Image) -> np.ndarray:
         """

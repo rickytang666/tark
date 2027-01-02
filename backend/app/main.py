@@ -153,7 +153,7 @@ class BoundingBox(BaseModel):
 
         lng_meters, lat_meters = approx_bbox_size(self.north, self.south, self.east, self.west)
 
-        # minimum: 1km x 1km (prevents mapbox tile issues)
+        # minimum: 1km x 1km (smaller areas would have too few elevation points)
         if lat_meters < 1000 or lng_meters < 1000:
             raise ValueError(
                 f"area too small: {lat_meters:.0f}m x {lng_meters:.0f}m. "
