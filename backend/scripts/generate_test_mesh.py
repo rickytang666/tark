@@ -50,7 +50,6 @@ def generate_test_mesh():
     terrain_mesh = terrain_gen.generate_mesh(
         elevation_data,
         bounds,
-        resolution=30.0,
         generate_uvs=False,  # skip uvs for faster generation
     )
     print(f"  {len(terrain_mesh.vertices)} vertices, {len(terrain_mesh.faces)} faces")

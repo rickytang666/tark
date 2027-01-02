@@ -138,7 +138,7 @@ def test_buildings_sit_on_terrain():
     # generate terrain
     terrain_gen = TerrainGenerator()
     bounds = (bbox["west"], bbox["south"], bbox["east"], bbox["north"])
-    terrain_mesh = terrain_gen.generate_mesh(elevation_data, bounds, resolution=30.0)
+    terrain_mesh = terrain_gen.generate_mesh(elevation_data, bounds)
 
     building_data = load_buildings()
 
@@ -182,8 +182,6 @@ def test_buildings_sit_on_terrain():
         diff = abs(building_base - terrain_elevation)
 
         if diff > 1.0:  # tolerance: 1 meter
-            # debug: also check what elevation the building THINKS it used
-            # by looking at the mesh metadata or recalculating
             misplaced.append(
                 {
                     "id": building["id"],

@@ -6,13 +6,16 @@ generates game-ready 3d meshes from real-world locations
 import asyncio
 import json
 import logging
-import math
 import os
+import shutil
+import tempfile
+import time
 import uuid
 import zipfile
 from enum import Enum
 
 import redis
+import trimesh
 from dotenv import load_dotenv
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -25,6 +28,7 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 
 from app.generator import MeshGenerator
+from app.utils.coords import approx_bbox_size
 
 # load environment variables from .env file
 load_dotenv()
@@ -74,8 +78,6 @@ app.add_middleware(
     expose_headers=["Content-Disposition"],
 )
 
-import tempfile
-
 # system temp dir prevents workspace clutter
 TEMP_DIR = os.path.join(tempfile.gettempdir(), "tark_gen")
 os.makedirs(TEMP_DIR, exist_ok=True)
@@ -103,10 +105,10 @@ def get_job_progress(job_id: str) -> dict | None:
 class MeshQuality(str, Enum):
     """mesh detail quality levels (within mapbox free tier limits)"""
 
-    LOW = "low"  # zoom=11, faster, ~60m resolution, 512x512 texture
-    MEDIUM = "medium"  # zoom=12, balanced, ~30m resolution, 1024x1024 texture (default)
-    HIGH = "high"  # zoom=13, detailed, ~15m resolution, 1280x1280 texture
-    ULTRA = "ultra"  # zoom=14, very detailed, ~7.5m resolution, 1280x1280 texture
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    ULTRA = "ultra"
 
 
 # quality settings mapping
@@ -149,15 +151,7 @@ class BoundingBox(BaseModel):
         if self.east <= self.west:
             raise ValueError("east must be greater than west")
 
-        # calculate approximate dimensions in meters
-        # see docs/logic/coordinates.md for math details
-        lat_diff = self.north - self.south
-        lng_diff = self.east - self.west
-
-        # at mid-latitude, convert degrees to meters
-        center_lat = (self.north + self.south) / 2
-        lat_meters = lat_diff * 111000  # 1 degree lat approx 111km
-        lng_meters = lng_diff * 111000 * abs(math.cos(math.radians(center_lat)))
+        lng_meters, lat_meters = approx_bbox_size(self.north, self.south, self.east, self.west)
 
         # minimum: 1km x 1km (prevents mapbox tile issues)
         if lat_meters < 1000 or lng_meters < 1000:
@@ -169,8 +163,6 @@ class BoundingBox(BaseModel):
         # maximum: 5km x 5km (prevents timeout/memory issues)
         if lat_meters > 5000 or lng_meters > 5000:
             raise ValueError(f"area too large: {lat_meters:.0f}m x {lng_meters:.0f}m. maximum is 5km x 5km.")
-
-        return True
 
 
 @app.get("/")
@@ -249,11 +241,9 @@ async def download_mesh(job_id: str, background_tasks: BackgroundTasks):
     returns:
         zip file if job is complete
     """
-    progress = get_job_progress(job_id)
-    if not progress:
+    job = get_job_progress(job_id)
+    if not job:
         raise HTTPException(status_code=404, detail="job not found")
-
-    job = progress
 
     if job["status"] != "complete":
         raise HTTPException(status_code=400, detail="job not complete")
@@ -268,15 +258,48 @@ async def download_mesh(job_id: str, background_tasks: BackgroundTasks):
     return FileResponse(path=file_path, media_type="application/zip", filename="tark.zip")
 
 
+def _count_vertices(job_id: str, obj_path: str) -> int:
+    try:
+        mesh = trimesh.load(obj_path)
+        # trimesh.load might return Scene or Trimesh
+        if isinstance(mesh, trimesh.Scene):
+            return sum(len(g.vertices) for g in mesh.geometry.values())
+        return len(mesh.vertices)
+    except Exception as e:
+        logger.warning("stats_calc_failed", extra={"job_id": job_id, "error": str(e)}, exc_info=True)
+        return 0
+
+
+def _zip_outputs(job_id: str, obj_path: str, mtl_path: str | None) -> str:
+    """zip the generated files into TEMP_DIR and return the zip path"""
+    files_to_zip = [obj_path]
+
+    if mtl_path and os.path.exists(mtl_path):
+        files_to_zip.append(mtl_path)
+
+    # trimesh names the materials it exports itself, so look for them on disk
+    obj_dir = os.path.dirname(obj_path)
+    for f in os.listdir(obj_dir):
+        full_path = os.path.join(obj_dir, f)
+        if full_path in files_to_zip:
+            continue
+
+        if f.endswith(".mtl") or (f.endswith(".png") and "material" in f):
+            files_to_zip.append(full_path)
+
+    zip_path = os.path.join(TEMP_DIR, f"tark_{job_id}.zip")
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zipf:
+        for file_path in files_to_zip:
+            # add file with just its basename (no directory structure)
+            zipf.write(file_path, arcname=os.path.basename(file_path))
+
+    return zip_path
+
+
 def _run_generation_sync(job_id: str, bbox: BoundingBox, quality: MeshQuality, mapbox_token: str):
     """
     sync worker for mesh generation (CPU bound)
     """
-    import shutil
-    import time
-
-    import trimesh
-
     start_time = time.time()
 
     # create job-specific temp dir to avoid collisions
@@ -284,19 +307,15 @@ def _run_generation_sync(job_id: str, bbox: BoundingBox, quality: MeshQuality, m
     os.makedirs(job_dir, exist_ok=True)
 
     try:
-        # get quality settings
         quality_config = QUALITY_SETTINGS[quality]
 
-        # progress callback
         def update_progress(percent: int, message: str):
             set_job_progress(job_id, {"percent": percent, "message": message, "status": "processing"})
 
-        logger.info("job_started", extra={"job_id": job_id, "bbox": bbox.dict()})
+        logger.info("job_started", extra={"job_id": job_id, "bbox": bbox.model_dump()})
 
-        # generate mesh
-        # use job_dir to avoid collisions
         generator = MeshGenerator(job_dir, mapbox_token)
-        obj_path, mtl_path, texture_files = generator.generate(
+        obj_path, mtl_path = generator.generate(
             north=bbox.north,
             south=bbox.south,
             east=bbox.east,
@@ -308,62 +327,17 @@ def _run_generation_sync(job_id: str, bbox: BoundingBox, quality: MeshQuality, m
             progress_callback=update_progress,
         )
 
-        # verify obj file exists
         if not os.path.exists(obj_path):
             raise FileNotFoundError("generated file not found")
 
-        # calculate stats
-        try:
-            mesh = trimesh.load(obj_path)
-            # trimesh.load might return Scene or Trimesh
-            if isinstance(mesh, trimesh.Scene):
-                vertex_count = sum(len(g.vertices) for g in mesh.geometry.values())
-            else:
-                vertex_count = len(mesh.vertices)
-        except Exception as e:
-            logger.warning("stats_calc_failed", extra={"job_id": job_id, "error": str(e)}, exc_info=True)
-            vertex_count = 0
+        vertex_count = _count_vertices(job_id, obj_path)
+        zip_path = _zip_outputs(job_id, obj_path, mtl_path)
 
-        # collect all files to include in zip
-        files_to_zip = [obj_path]
-
-        if mtl_path and os.path.exists(mtl_path):
-            files_to_zip.append(mtl_path)
-
-        # add texture files
-        for texture_path in texture_files:
-            if os.path.exists(texture_path):
-                files_to_zip.append(texture_path)
-
-        # ensure all mtl and png files are included
-        # trimesh may auto-generate materials with unpredictable names
-        obj_dir = os.path.dirname(obj_path)
-        for f in os.listdir(obj_dir):
-            full_path = os.path.join(obj_dir, f)
-            if full_path in files_to_zip:
-                continue
-
-            # include mtl files and material pngs
-            if f.endswith(".mtl") or (f.endswith(".png") and "material" in f):
-                files_to_zip.append(full_path)
-
-        # create zip in main temp dir
-        zip_filename = f"tark_{job_id}.zip"
-        zip_path = os.path.join(TEMP_DIR, zip_filename)
-
-        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zipf:
-            for file_path in files_to_zip:
-                # add file with just its basename (no directory structure)
-                zipf.write(file_path, arcname=os.path.basename(file_path))
-
-        # cleanup raw files
         try:
             shutil.rmtree(job_dir)
         except OSError as e:
             logger.warning("cleanup_warning", extra={"job_id": job_id, "error": str(e)})
 
-        # mark as complete
-        # mark as complete
         set_job_progress(job_id, {"percent": 100, "message": "complete!", "status": "complete", "file_path": zip_path})
 
         elapsed = time.time() - start_time

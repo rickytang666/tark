@@ -2,23 +2,31 @@
 coordinate transformation utilities
 converts between wgs84 and local unity coordinates
 
-coordinate system standard (unity/blender convention):
-- x axis: east-west (positive = east)
-- y axis: elevation/up-down (positive = up)
-- z axis: north-south (positive = north)
+output coordinates:
+- x axis: east-west, negated to match unity (east is negative x)
+- y axis: elevation (up is positive)
+- z axis: north-south (north is positive)
 
-this is a left-handed coordinate system standard for unity.
-origin (0,0,0) is defined as the center lat/lon of the requested area.
+the origin (0,0,0) is the center lat/lon of the requested area.
 """
+
+import math
 
 import numpy as np
 import pyproj
 
 
+def approx_bbox_size(north: float, south: float, east: float, west: float) -> tuple[float, float]:
+    """approximate (width, height) of a bounding box in meters, for limits and ratios, not for placing vertices"""
+    center_lat = (north + south) / 2
+    width = (east - west) * 111000 * math.cos(math.radians(center_lat))
+    height = (north - south) * 111000  # 1 degree of latitude is about 111 km
+    return width, height
+
+
 class CoordinateTransformer:
     """
     handles coordinate transformations for mesh generation
-    target: unity coordinate system (x=east, y=up, z=north)
     """
 
     def __init__(self, center_lat: float, center_lon: float):
@@ -50,15 +58,10 @@ class CoordinateTransformer:
         """
         # use utm zone for the center point
         utm_zone = int((self.center_lon + 180) / 6) + 1
-        hemisphere = "north" if self.center_lat >= 0 else "south"
+        # epsg codes are 326xx for northern utm zones and 327xx for southern ones
+        epsg_base = 32600 if self.center_lat >= 0 else 32700
 
-        # epsg code for utm zones
-        if hemisphere == "north":
-            epsg_code = 32600 + utm_zone
-        else:
-            epsg_code = 32700 + utm_zone
-
-        return pyproj.CRS(f"EPSG:{epsg_code}")
+        return pyproj.CRS(f"EPSG:{epsg_base + utm_zone}")
 
     def latlon_to_local(self, lat: float, lon: float) -> tuple[float, float]:
         """
@@ -70,7 +73,7 @@ class CoordinateTransformer:
 
         returns:
             (x, z) in meters
-            x = east (positive)
+            x = west (positive), since east is negated
             z = north (positive)
         """
         # pyproj transforms (lon, lat) -> (easting, northing)

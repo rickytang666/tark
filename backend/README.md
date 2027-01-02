@@ -91,5 +91,5 @@ backend/
 ├── scripts/             # mesh and test data tools
 ├── tests/               # unit tests
 ├── docs/                # technical documentation
-└── temp/                # temporary file storage
+└── temp/                # output of the scripts
 ```

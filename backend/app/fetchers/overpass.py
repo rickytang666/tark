@@ -48,27 +48,12 @@ class OverpassFetcher:
 
         # 2. send request
         try:
-            # add user-agent header (good practice for osm)
-            headers = {"User-Agent": "Tark3DGenerator/0.1.0"}
-
-            response = self.session.post(
-                self.base_url,
-                data={"data": query},
-                headers=headers,
-                timeout=self.timeout + 10,  # allow some buffer over the query timeout
-            )
-            response.raise_for_status()
-            data = response.json()
+            data = self._post_query(self.base_url, query)
         except requests.exceptions.RequestException as e:
             # try backup server if main one fails
             try:
                 print(f"Main Overpass server failed: {e}. Trying backup...")
-                backup_url = "https://lz4.overpass-api.de/api/interpreter"
-                response = self.session.post(
-                    backup_url, data={"data": query}, headers=headers, timeout=self.timeout + 10
-                )
-                response.raise_for_status()
-                data = response.json()
+                data = self._post_query("https://lz4.overpass-api.de/api/interpreter", query)
             except requests.exceptions.RequestException as e2:
                 raise RuntimeError(f"Overpass API request failed (main and backup): {e2}") from e2
 
@@ -76,6 +61,16 @@ class OverpassFetcher:
         buildings = self._parse_response(data)
 
         return buildings
+
+    def _post_query(self, url: str, query: str) -> dict[str, Any]:
+        response = self.session.post(
+            url,
+            data={"data": query},
+            headers={"User-Agent": "Tark3DGenerator/0.1.0"},  # osm asks clients to identify themselves
+            timeout=self.timeout + 10,  # allow some buffer over the query timeout
+        )
+        response.raise_for_status()
+        return response.json()
 
     def _build_query(self, north: float, south: float, east: float, west: float) -> str:
         """
@@ -128,8 +123,9 @@ class OverpassFetcher:
                 buildings.append(building)
 
         # process relations (complex buildings)
+        ways_by_id = {way["id"]: way for way in ways}
         for relation in relations:
-            building = self._parse_relation(relation, nodes, {w["id"]: w for w in ways})
+            building = self._parse_relation(relation, nodes, ways_by_id)
             if building:
                 buildings.append(building)
 
@@ -147,14 +143,7 @@ class OverpassFetcher:
             building dictionary or none if invalid
         """
         tags = way.get("tags", {})
-        node_ids = way.get("nodes", [])
-
-        # get coordinates for all nodes
-        coordinates = []
-        for node_id in node_ids:
-            if node_id in nodes:
-                node = nodes[node_id]
-                coordinates.append([node["lon"], node["lat"]])
+        coordinates = self._node_coordinates(way, nodes)
 
         if len(coordinates) < 3:
             return None  # not a valid polygon
@@ -203,20 +192,14 @@ class OverpassFetcher:
         if not outer_ways:
             return None
 
-        # parse all outer ways (not just first!) to preserve complex shapes
+        # an l or u shaped building can be split over several outer ways
         all_outer_coordinates = []
         for outer_way_member in outer_ways:
             way_id = outer_way_member["ref"]
             if way_id not in ways:
                 continue
 
-            way = ways[way_id]
-            node_ids = way.get("nodes", [])
-
-            for node_id in node_ids:
-                if node_id in nodes:
-                    node = nodes[node_id]
-                    all_outer_coordinates.append([node["lon"], node["lat"]])
+            all_outer_coordinates.extend(self._node_coordinates(ways[way_id], nodes))
 
         if len(all_outer_coordinates) < 3:
             return None
@@ -234,15 +217,7 @@ class OverpassFetcher:
             if way_id not in ways:
                 continue
 
-            way = ways[way_id]
-            node_ids = way.get("nodes", [])
-
-            hole_coords = []
-            for node_id in node_ids:
-                if node_id in nodes:
-                    node = nodes[node_id]
-                    hole_coords.append([node["lon"], node["lat"]])
-
+            hole_coords = self._node_coordinates(ways[way_id], nodes)
             if len(hole_coords) >= 3:
                 holes.append(hole_coords)
 
@@ -255,7 +230,7 @@ class OverpassFetcher:
             "id": relation["id"],
             "type": "relation",
             "coordinates": coordinates,
-            "holes": holes,  # new: support for courtyards
+            "holes": holes,
             "building_type": building_type,
             "height": height,
             "levels": levels,
@@ -263,40 +238,28 @@ class OverpassFetcher:
             "tags": tags,
         }
 
+    def _node_coordinates(self, way: dict[str, Any], nodes: dict[int, dict]) -> list[list[float]]:
+        """get [lon, lat] for each node of a way, skipping nodes missing from the response"""
+        return [[nodes[i]["lon"], nodes[i]["lat"]] for i in way.get("nodes", []) if i in nodes]
+
     def _extract_height(self, tags: dict[str, str]) -> float | None:
         """extract building height from tags"""
-        # try explicit height tag
-        if "height" in tags:
-            try:
-                height_str = tags["height"].replace("m", "").strip()
-                return float(height_str)
-            except ValueError:
-                pass
-
-        # try building:height
-        if "building:height" in tags:
-            try:
-                height_str = tags["building:height"].replace("m", "").strip()
-                return float(height_str)
-            except ValueError:
-                pass
+        for key in ("height", "building:height"):
+            if key in tags:
+                try:
+                    return float(tags[key].replace("m", "").strip())
+                except ValueError:
+                    pass
 
         return None
 
     def _extract_levels(self, tags: dict[str, str]) -> int | None:
         """extract number of building levels from tags"""
-        # try building:levels
-        if "building:levels" in tags:
-            try:
-                return int(tags["building:levels"])
-            except ValueError:
-                pass
-
-        # try levels
-        if "levels" in tags:
-            try:
-                return int(tags["levels"])
-            except ValueError:
-                pass
+        for key in ("building:levels", "levels"):
+            if key in tags:
+                try:
+                    return int(tags[key])
+                except ValueError:
+                    pass
 
         return None

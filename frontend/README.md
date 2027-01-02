@@ -25,7 +25,7 @@ NEXT_PUBLIC_API_URL=http://localhost:8000
 app/
   page.tsx          # landing page
   layout.tsx        # root layout
-components/         # react components (next phase)
+components/         # map, area preview, generate button
 lib/
   api.ts           # backend api client
 ```
@@ -46,8 +46,8 @@ pnpm type-check    # typescript check
 ```typescript
 import { generateMesh, calculateAreaSize } from "@/lib/api";
 
-// generate mesh
-const result = await generateMesh({
+// generate a mesh, then download the zip
+await generateMesh({
   north: 37.8,
   south: 37.75,
   east: -122.4,
@@ -57,10 +57,3 @@ const result = await generateMesh({
 // calculate area
 const { width, height, area } = calculateAreaSize(bbox);
 ```
-
-## next steps
-
-- leaflet map integration
-- rectangle selection tool
-- area preview ui
-- validation feedback

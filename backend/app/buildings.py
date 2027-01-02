@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 class BuildingExtruder:
     """
     extrudes building footprints to 3d meshes
-    target: unity coordinate system (x=east, y=up, z=north)
+    axes as in app/utils/coords.py (y up, east is negative x)
     """
 
     def __init__(self, center_lat: float, center_lon: float, terrain_mesh: trimesh.Trimesh | None = None):
@@ -58,12 +58,8 @@ class BuildingExtruder:
         v_col_end = vertices[cols - 1]  # row 0, col -1 = SOUTHEAST corner
         v_row_end = vertices[(rows - 1) * cols]  # row -1, col 0 = NORTHWEST corner
 
-        # coordinate system after terrain.py flip:
-        # - rows: south -> north (z increases)
-        # - cols: west -> east (x decreases due to negation in coords.py)
-
-        total_dx = v_col_end[0] - v0[0]  # Should be positive
-        total_dz = v_row_end[2] - v0[2]  # Should be negative
+        total_dx = v_col_end[0] - v0[0]  # negative, since coords.py negates east
+        total_dz = v_row_end[2] - v0[2]  # positive, rows run south to north
 
         dx_per_col = total_dx / (cols - 1)
         dz_per_row = total_dz / (rows - 1)
@@ -78,7 +74,9 @@ class BuildingExtruder:
             "vertices": vertices,
         }
 
-    def extrude_buildings(self, building_data: list[dict[str, Any]], min_height: float = 3.0) -> list[trimesh.Trimesh]:
+    def extrude_buildings(
+        self, building_data: list[dict[str, Any]], min_height: float = 3.0
+    ) -> list[trimesh.Trimesh | None]:
         """
         extrude building footprints to 3d meshes
 
@@ -86,22 +84,16 @@ class BuildingExtruder:
         with None for buildings that failed to extrude
         """
         meshes = []
-        stats = {"total": len(building_data), "success": 0, "dropped": 0, "failed": 0}
 
         for building in building_data:
             try:
                 mesh = self._extrude_single_building(building, min_height)
                 meshes.append(mesh)  # append even if None to preserve indices
-                if mesh is not None:
-                    stats["success"] += 1
-                else:
-                    stats["dropped"] += 1
             except Exception as e:
                 logger.warning(
                     "building_failed", extra={"building_id": building.get("id"), "error": str(e)}, exc_info=True
                 )
                 meshes.append(None)  # append None for failed buildings
-                stats["failed"] += 1
 
         return meshes
 
@@ -123,7 +115,6 @@ class BuildingExtruder:
         lons = [coord[0] for coord in coordinates]
         lats = [coord[1] for coord in coordinates]
 
-        # xs = Easting, zs = Northing
         xs, zs = self.transformer.latlon_array_to_local(np.array(lats), np.array(lons))
 
         # 3. Create Footprint Polygon (2D)
@@ -143,15 +134,12 @@ class BuildingExtruder:
         # We need the building base to sit on the terrain
         base_elevation = 0.0
         if self.terrain_mesh is not None:
-            # Pass simple x, z centroid
             cx, cz = np.mean(xs), np.mean(zs)
             elevation = self._sample_terrain_elevation(cx, cz)
             if elevation is None:
                 # Building is strictly outside our terrain data
                 return None
             base_elevation = elevation
-            # debug: store elevation in mesh metadata for testing
-            # print(f"Building {building.get('id')}: sampled elevation={elevation:.2f}m at x={cx:.2f}, z={cz:.2f}")
 
         # 5. Extrude
         # trimesh.creation.extrude_polygon assumes input is XY plane and extrudes Z.
@@ -167,25 +155,13 @@ class BuildingExtruder:
 
         mesh = trimesh.creation.extrude_polygon(poly, height=height)
 
-        # 6. Reorient Axes (The Crucial Fix)
-        # Current mesh state:
-        #   Column 0: x (Easting) - Correct
-        #   Column 1: z (Northing) - Currently in Y position
-        #   Column 2: height (Extrusion) - Currently in Z position
-        #
-        # Desired mesh state (Unity Y-Up):
-        #   Column 0: x (Easting)
-        #   Column 1: height (Up) - Needs to move here
-        #   Column 2: z (Northing) - Needs to move here
-
-        # Swap Y and Z columns
+        # 6. Swap to y-up, since extrude_polygon puts the height in z
         mesh.vertices[:, [1, 2]] = mesh.vertices[:, [2, 1]]
 
-        # Fix normals (swapping axes flips winding/normals)
-        # Trimesh normals are likely invalid after manual vertex shuffle
+        # swapping axes flips the winding, which leaves the normals pointing inward
         mesh.fix_normals()
 
-        # 7. Apply UVs (Box Mapping)
+        # 7. Apply UVs
         self._apply_uv_mapping(mesh)
 
         # 8. Apply Base Elevation
@@ -231,20 +207,14 @@ class BuildingExtruder:
                 h_bot = h01 * (1 - u) + h11 * u
                 return float(h_top * (1 - v) + h_bot * v)
 
-        # Fallback: Nearest Neighbor Search (Slow but robust)
-        # In a real heavy app, use KDTree. Here, brute force on small subset or failed
-        # actually, if grid failed, we are confusingly out of bounds or unstructured.
-        # Let's skip fallback for now to keep things clean and performant.
-        # If it's outside the grid, it's outside the map.
+        # no nearest-vertex fallback: a point outside the grid is outside the map
         return None
 
-    def _apply_uv_mapping(self, mesh: trimesh.Trimesh, scale: float = 0.2):
+    def _apply_uv_mapping(self, mesh: trimesh.Trimesh):
         """
-        simple box uv mapping
+        give each face its own vertices and point every uv at the grey swatch
         """
-        # Explode to flat faces for hard edges
-        # (This increases vertex count but looks correct for buildings)
-        # Manually explode vertices so each face has unique vertices
+        # unshared vertices keep the building edges hard
         new_vertices = mesh.vertices[mesh.faces].reshape(-1, 3)
         new_faces = np.arange(len(new_vertices)).reshape(-1, 3)
 
@@ -254,10 +224,8 @@ class BuildingExtruder:
 
         uvs = np.zeros((len(mesh.vertices), 2))
 
-        # Roofs AND Walls: Map to (0,0) -> The "Grey Swatch" corner
-        # This makes all buildings solid grey (cleaner bird's eye view)
-        # We paint a small grey square at 0,0 of the texture
-        uvs[:, 0] = 0.005  # Small offset to hit the pixel center
+        # generator.py paints a grey swatch in the (0, 0) corner; the offset lands inside it
+        uvs[:, 0] = 0.005
         uvs[:, 1] = 0.005
 
         mesh.visual = trimesh.visual.TextureVisuals(uv=uvs)

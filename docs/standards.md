@@ -24,7 +24,7 @@ mapbox tiles cover larger areas than small bboxes. areas <1km may include elevat
 - **resolution:** ~30m per pixel at zoom 12
 - **accuracy:** ±10m typical
 - **format:** rgb-encoded png tiles
-- **processing:** gaussian smoothing (σ=1.5) to reduce noise
+- **processing:** gaussian smoothing (σ=5) to reduce noise
 
 ### buildings
 - **source:** openstreetmap via overpass api
@@ -82,7 +82,7 @@ for realistic meshes:
 - flat bases don't follow slopes
 
 ### performance
-- overpass api can timeout (60s timeout set)
+- overpass api can timeout (55s limit per server, then a backup server)
 - large areas (>3km) may take 2+ minutes
 - memory usage scales with area size
 

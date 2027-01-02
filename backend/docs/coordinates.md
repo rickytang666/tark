@@ -9,16 +9,16 @@
 ## axes
 
 ```
-y (up)
-|
-|    z (north)
-|   /
-|  /
-| /
-+------ x (east)
+           y (up)
+           |
+           |    z (north)
+           |   /
+           |  /
+           | /
+x (west) --+
 ```
 
-- **x**: east (positive = east, negative = west)
+- **x**: east-west (positive = west, negative = east, see step 3 below)
 - **y**: elevation (positive = up)
 - **z**: north (positive = north, negative = south)
 
@@ -40,10 +40,10 @@ lat/lon (WGS84) → UTM projection → local meters → mesh coordinates
 - row -1 = south edge
 
 **but** terrain.py creates vertices as:
-- row 0 = south edge  
+- row 0 = south edge
 - row -1 = north edge
 
-**solution:** `np.flipud(elevation_data)` in `terrain.py` line 46
+**solution:** `np.flipud(elevation_data)` in `terrain.py`
 
 ## implementation
 

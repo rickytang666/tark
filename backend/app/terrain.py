@@ -12,22 +12,16 @@ from app.utils.coords import CoordinateTransformer
 class TerrainGenerator:
     """
     generates terrain mesh from elevation data
-    target: unity coordinate system (x=east, y=up, z=north)
+    axes as in app/utils/coords.py (y up, east is negative x)
     """
 
-    def __init__(self):
-        pass
-
-    def generate_mesh(
-        self, elevation_data: np.ndarray, bounds: tuple, resolution: float = 30.0, generate_uvs: bool = True
-    ) -> trimesh.Trimesh:
+    def generate_mesh(self, elevation_data: np.ndarray, bounds: tuple, generate_uvs: bool = True) -> trimesh.Trimesh:
         """
         generate terrain mesh from elevation data
 
         args:
             elevation_data: 2d numpy array of elevation values (meters)
             bounds: (west, south, east, north) in degrees
-            resolution: resolution in meters (default: 30m for mapbox)
             generate_uvs: whether to generate uv texture coordinates
 
         returns:
@@ -48,14 +42,11 @@ class TerrainGenerator:
         transformer = CoordinateTransformer(center_lat, center_lon)
 
         # 2. generate lat/lon grid
-        # note: mapbox elevation data usually comes ordered from north to south (rows)
-        # and west to east (cols)
         lats = np.linspace(south, north, rows)
         lons = np.linspace(west, east, cols)
         lon_grid, lat_grid = np.meshgrid(lons, lats)
 
         # 3. transform to local coordinates (meters)
-        # x = easting (positive), z = northing (positive)
         x_grid, z_grid = transformer.latlon_array_to_local(lat_grid, lon_grid)
 
         # 4. create vertices (x, y, z)
@@ -87,84 +78,21 @@ class TerrainGenerator:
 
         return mesh
 
-    def flatten_building_footprints(
-        self,
-        terrain_mesh: trimesh.Trimesh,
-        building_footprints: list[tuple[np.ndarray, float]],
-        blend_distance: float = 3.0,
-    ) -> trimesh.Trimesh:
-        """
-        flatten terrain under building footprints with smooth blending
-
-        args:
-            terrain_mesh: terrain mesh to modify
-            building_footprints: list of (footprint_xz, base_elevation) tuples
-                footprint_xz: Nx2 array of [x, z] coordinates forming polygon
-                base_elevation: elevation to flatten to
-            blend_distance: distance (meters) over which to blend flat area into terrain
-
-        returns:
-            modified terrain mesh with smoothly flattened areas under buildings
-        """
-        from shapely.geometry import Point, Polygon
-
-        vertices = terrain_mesh.vertices.copy()
-        original_elevations = vertices[:, 1].copy()
-
-        for footprint_xz, base_elevation in building_footprints:
-            # create polygon from footprint
-            poly = Polygon(footprint_xz)
-
-            # find vertices to modify
-            for i in range(len(vertices)):
-                point = Point(vertices[i, 0], vertices[i, 2])  # x, z
-
-                if poly.contains(point):
-                    # inside footprint: flatten completely
-                    vertices[i, 1] = base_elevation
-                else:
-                    # outside: check distance for blending
-                    distance = poly.exterior.distance(point)
-
-                    if distance < blend_distance:
-                        # blend zone: interpolate between flat and original
-                        # weight: 1.0 at edge, 0.0 at blend_distance
-                        weight = 1.0 - (distance / blend_distance)
-                        weight = weight**2  # smooth falloff (quadratic)
-
-                        blended_elevation = base_elevation * weight + original_elevations[i] * (1 - weight)
-                        vertices[i, 1] = blended_elevation
-
-        # create new mesh with modified vertices
-        flattened_mesh = trimesh.Trimesh(vertices=vertices, faces=terrain_mesh.faces, visual=terrain_mesh.visual)
-
-        # preserve metadata
-        flattened_mesh.metadata = terrain_mesh.metadata.copy()
-
-        return flattened_mesh
-
     def _generate_faces(self, rows: int, cols: int) -> np.ndarray:
         """
-        generate triangle faces for a regular grid
-        standard counter-clockwise winding order
+        generate two triangles per grid cell, wound so the normals point up
         """
         faces = []
 
         for r in range(rows - 1):
             for c in range(cols - 1):
-                # vertex indices for current cell
-                # grid is flattened row by row
-                v0 = r * cols + c  # top-left
-                v1 = r * cols + (c + 1)  # top-right
-                v2 = (r + 1) * cols + c  # bottom-left
-                v3 = (r + 1) * cols + (c + 1)  # bottom-right
+                # row 0 is the south edge
+                v0 = r * cols + c  # southwest
+                v1 = r * cols + (c + 1)  # southeast
+                v2 = (r + 1) * cols + c  # northwest
+                v3 = (r + 1) * cols + (c + 1)  # northeast
 
-                # two triangles per cell
-                # Reversed winding to fix "facing core" issue
-                # 1. top-left -> top-right -> bottom-left
                 faces.append([v0, v1, v2])
-
-                # 2. top-right -> bottom-right -> bottom-left
                 faces.append([v1, v3, v2])
 
         return np.array(faces)

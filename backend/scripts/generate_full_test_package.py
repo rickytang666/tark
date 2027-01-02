@@ -47,7 +47,7 @@ def generate_full_package():
     generator = MeshGenerator(str(temp_dir), mapbox_token)
 
     # generate (using the actual generate method signature)
-    obj_path, _, _ = generator.generate(
+    obj_path, _ = generator.generate(
         north=bbox["north"],
         south=bbox["south"],
         east=bbox["east"],

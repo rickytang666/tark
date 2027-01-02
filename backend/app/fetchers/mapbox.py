@@ -29,7 +29,6 @@ class MapboxTerrainFetcher:
         """
         self.access_token = access_token
         self.base_url = "https://api.mapbox.com/v4/mapbox.terrain-rgb"
-        self.tile_size = 512  # mapbox tiles are 512x512 pixels
         self.smoothing_sigma = smoothing_sigma
 
     def fetch_elevation(
@@ -119,7 +118,7 @@ class MapboxTerrainFetcher:
         y = int((1.0 - math.asinh(math.tan(lat_rad)) / math.pi) / 2.0 * n)
         return x, y
 
-    def _fetch_tile(self, zoom: int, x: int, y: int) -> Image.Image:
+    def _fetch_tile(self, zoom: int, x: int, y: int) -> Image.Image | None:
         """
         fetch a single terrain tile from mapbox
 
@@ -129,7 +128,7 @@ class MapboxTerrainFetcher:
             y: tile y coordinate
 
         returns:
-            pil image of the tile
+            pil image of the tile, or none if the request failed
         """
         url = f"{self.base_url}/{zoom}/{x}/{y}.pngraw"
         params = {"access_token": self.access_token}
@@ -138,9 +137,7 @@ class MapboxTerrainFetcher:
             response = requests.get(url, params=params, timeout=10)
             response.raise_for_status()
 
-            # load image from response
-            image = Image.open(BytesIO(response.content))
-            return image
+            return Image.open(BytesIO(response.content))
 
         except requests.exceptions.RequestException as e:
             print(f"Warning: Failed to fetch tile {zoom}/{x}/{y}: {describe_request_error(e)}")

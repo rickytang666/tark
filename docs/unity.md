@@ -13,7 +13,6 @@ the zip contains:
 - `scene.obj` - 3d mesh (terrain + buildings)
 - `material.mtl` - material definitions
 - `material_0.png` - satellite texture
-- `terrain.png` - original texture (optional)
 
 keep all files in the same folder for textures to work.
 

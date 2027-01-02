@@ -1,14 +1,13 @@
 "use client";
 
-import { calculateAreaSize, validateBboxSize } from "@/lib/api";
+import {
+  calculateAreaSize,
+  validateBboxSize,
+  type BoundingBox,
+} from "@/lib/api";
 
 interface AreaPreviewProps {
-  bounds: {
-    north: number;
-    south: number;
-    east: number;
-    west: number;
-  } | null;
+  bounds: BoundingBox | null;
 }
 
 export default function AreaPreview({ bounds }: AreaPreviewProps) {

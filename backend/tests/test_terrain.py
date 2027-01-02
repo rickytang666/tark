@@ -19,7 +19,7 @@ def test_terrain_generation_simple_plane():
     bounds = (-80.0, 43.0, -79.99, 43.01)
 
     generator = TerrainGenerator()
-    mesh = generator.generate_mesh(elevation_data=elevation_data, bounds=bounds, resolution=100.0, generate_uvs=False)
+    mesh = generator.generate_mesh(elevation_data=elevation_data, bounds=bounds, generate_uvs=False)
 
     assert isinstance(mesh, trimesh.Trimesh)
 
@@ -46,7 +46,7 @@ def test_terrain_generation_slope():
     bounds = (-80.0, 43.0, -79.99, 43.01)
 
     generator = TerrainGenerator()
-    mesh = generator.generate_mesh(elevation_data=elevation_data, bounds=bounds, resolution=100.0)
+    mesh = generator.generate_mesh(elevation_data=elevation_data, bounds=bounds)
 
     assert len(mesh.vertices) == 100
 

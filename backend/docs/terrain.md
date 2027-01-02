@@ -5,13 +5,13 @@
 mapbox terrain-rgb has noise from compression/quantization. apply gaussian smoothing:
 
 ```python
-smoothed = gaussian_filter(elevation, sigma=2.5)
+smoothed = gaussian_filter(elevation, sigma=5)
 ```
 
 **sigma values:**
 - `1.0`: light (noisy in urban areas)
-- `2.5`: medium (recommended default)
-- `5.0`: heavy (very smooth, loses detail)
+- `2.5`: medium (used for the test fixture)
+- `5.0`: heavy, loses detail (used by `generator.py`, for flatter urban areas)
 
 measured: urban areas have 3-6m artifacts between adjacent pixels without smoothing.
 
@@ -36,5 +36,4 @@ buildings use this for O(1) elevation lookup.
 ## known issues
 
 - mapbox data has bumps under buildings (not real terrain)
-- increase smoothing (sigma=5) for flatter urban areas
 - unavoidable with free data sources

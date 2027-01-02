@@ -44,7 +44,7 @@ how to verify redis persistence works.
     ```
     _response should be `{"status": "complete", ...}` (or whatever state it was in)._
 
-## 3. cleanup
+## 2. cleanup
 
 to stop redis:
 
