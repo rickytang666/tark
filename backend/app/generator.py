@@ -57,7 +57,8 @@ class MeshGenerator:
         print("[1/5] fetching elevation & building terrain...")
         report_progress(10, "building terrain...")
 
-        mapbox_fetcher = MapboxTerrainFetcher(self.mapbox_token, smoothing_sigma=5)
+        # lower leaves stair steps at high zoom, higher flattens real hills
+        mapbox_fetcher = MapboxTerrainFetcher(self.mapbox_token, smoothing_sigma=1.5)
         elevation_data, _ = mapbox_fetcher.fetch_elevation(
             north=north, south=south, east=east, west=west, zoom=zoom_level
         )
