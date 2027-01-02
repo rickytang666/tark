@@ -5,12 +5,12 @@
 mapbox terrain-rgb has noise from compression/quantization. apply gaussian smoothing:
 
 ```python
-smoothed = gaussian_filter(elevation, sigma=1.5)
+smoothed = gaussian_filter(elevation, sigma=1.0)
 ```
 
 **sigma values:**
-- `1.0`: light (leaves stair steps at zoom 14)
-- `1.5`: used by `generator.py`, keeps about 90% of the height range at zoom 12
+- `1.0`: light, used for low, medium and high quality
+- `1.5`: used for ultra, where `1.0` leaves stair steps
 - `2.5`: medium (used for the test fixture)
 - `5.0`: heavy, flattens real hills (keeps 60-75% of the height range at zoom 12)
 

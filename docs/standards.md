@@ -24,7 +24,7 @@ elevation points are ~60m apart on low quality, so a 1km area has about 20 per s
 - **resolution:** ~30m per pixel at zoom 12
 - **accuracy:** ±10m typical
 - **format:** rgb-encoded png tiles
-- **processing:** gaussian smoothing (σ=1.5) to reduce noise
+- **processing:** light gaussian smoothing (σ=1, or 1.5 on ultra) to reduce noise
 
 ### buildings
 - **source:** openstreetmap via overpass api

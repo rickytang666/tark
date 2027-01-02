@@ -40,6 +40,7 @@ class MeshGenerator:
         include_textures: bool = True,
         zoom_level: int = 12,
         texture_max_dimension: int = 1280,
+        smoothing_sigma: float = 1.0,
         progress_callback: Callable[[int, str], None] | None = None,
     ) -> tuple[str, str | None]:
         report_progress = progress_callback or (lambda percent, message: None)
@@ -57,8 +58,7 @@ class MeshGenerator:
         print("[1/5] fetching elevation & building terrain...")
         report_progress(10, "building terrain...")
 
-        # lower leaves stair steps at high zoom, higher flattens real hills
-        mapbox_fetcher = MapboxTerrainFetcher(self.mapbox_token, smoothing_sigma=1.5)
+        mapbox_fetcher = MapboxTerrainFetcher(self.mapbox_token, smoothing_sigma=smoothing_sigma)
         elevation_data, _ = mapbox_fetcher.fetch_elevation(
             north=north, south=south, east=east, west=west, zoom=zoom_level
         )
