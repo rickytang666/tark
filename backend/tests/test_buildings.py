@@ -92,6 +92,18 @@ def test_extrude_with_terrain(center_coords, simple_building_data):
     assert np.isclose(y_vals.max(), 60.0, atol=1.0)
 
 
+def test_extrude_keeps_courtyard_open(center_coords, simple_building_data):
+    lat, lon = center_coords
+    solid = simple_building_data[0]
+    courtyard = [[lon + x * 0.000025, lat + y * 0.000025] for x, y in [(1, 1), (3, 1), (3, 3), (1, 3), (1, 1)]]
+
+    extruder = BuildingExtruder(lat, lon)
+    solid_mesh, courtyard_mesh = extruder.extrude_buildings([solid, {**solid, "holes": [courtyard]}])
+
+    # the courtyard is half as wide and half as deep as the building
+    assert np.isclose(courtyard_mesh.volume, solid_mesh.volume * 0.75, rtol=0.01)
+
+
 def test_estimate_height():
     ext = BuildingExtruder(0, 0)
     assert ext.estimate_height("residential", levels=5) == 17.5  # 5 * 3.5
