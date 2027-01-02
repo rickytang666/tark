@@ -8,7 +8,6 @@ import json
 import logging
 import math
 import os
-import traceback
 import uuid
 import zipfile
 from enum import Enum
@@ -283,9 +282,7 @@ def _run_generation_sync(job_id: str, bbox: BoundingBox, quality: MeshQuality, m
 
         # progress callback
         def update_progress(percent: int, message: str):
-            set_job_progress(
-                job_id, {"percent": percent, "message": message, "message": message, "status": "processing"}
-            )
+            set_job_progress(job_id, {"percent": percent, "message": message, "status": "processing"})
 
         logger.info("job_started", extra={"job_id": job_id, "bbox": bbox.dict()})
 
@@ -306,7 +303,7 @@ def _run_generation_sync(job_id: str, bbox: BoundingBox, quality: MeshQuality, m
 
         # verify obj file exists
         if not os.path.exists(obj_path):
-            raise Exception("generated file not found")
+            raise FileNotFoundError("generated file not found")
 
         # calculate stats
         try:
@@ -317,7 +314,7 @@ def _run_generation_sync(job_id: str, bbox: BoundingBox, quality: MeshQuality, m
             else:
                 vertex_count = len(mesh.vertices)
         except Exception as e:
-            logger.warning("stats_calc_failed", extra={"error": str(e)})
+            logger.warning("stats_calc_failed", extra={"job_id": job_id, "error": str(e)}, exc_info=True)
             vertex_count = 0
 
         # collect all files to include in zip
@@ -355,7 +352,7 @@ def _run_generation_sync(job_id: str, bbox: BoundingBox, quality: MeshQuality, m
         # cleanup raw files
         try:
             shutil.rmtree(job_dir)
-        except Exception as e:
+        except OSError as e:
             logger.warning("cleanup_warning", extra={"job_id": job_id, "error": str(e)})
 
         # mark as complete
@@ -375,15 +372,14 @@ def _run_generation_sync(job_id: str, bbox: BoundingBox, quality: MeshQuality, m
         )
 
     except Exception as e:
-        logger.error("job_failed", extra={"job_id": job_id, "error": str(e)})
-        traceback.print_exc()
+        logger.exception("job_failed", extra={"job_id": job_id, "error": str(e)})
         set_job_progress(job_id, {"percent": 0, "message": f"error: {e!s}", "status": "error"})
         # attempt cleanup on failure too
         if os.path.exists(job_dir):
             try:
                 shutil.rmtree(job_dir)
-            except:
-                pass
+            except OSError as cleanup_error:
+                logger.warning("cleanup_warning", extra={"job_id": job_id, "error": str(cleanup_error)})
 
 
 async def run_generation_task(job_id: str, bbox: BoundingBox, quality: MeshQuality, mapbox_token: str):
@@ -430,7 +426,7 @@ async def generate_mesh(request: Request, body: GenerateRequest, background_task
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"internal error: {e!s}")
+        raise HTTPException(status_code=500, detail=f"internal error: {e!s}") from e
 
 
 if __name__ == "__main__":

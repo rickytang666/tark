@@ -52,15 +52,9 @@ def test_building_cardinal_directions():
     if building A is north of building B in real world,
     then building A should have higher z coordinate in mesh
     """
-    test_area, elevation_data = load_test_data()
-    bbox = test_area["bbox"]
+    test_area, _ = load_test_data()
     center_lat = test_area["center_lat"]
     center_lon = test_area["center_lon"]
-
-    # generate terrain for elevation sampling
-    terrain_gen = TerrainGenerator()
-    bounds = (bbox["west"], bbox["south"], bbox["east"], bbox["north"])
-    terrain_mesh = terrain_gen.generate_mesh(elevation_data, bounds, resolution=30.0)
 
     building_data = load_buildings()
 

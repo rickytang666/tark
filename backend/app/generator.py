@@ -3,9 +3,9 @@ main mesh generation pipeline
 orchestrates the entire process from bbox to 3d mesh
 """
 
+import logging
 import math
 import os
-import time
 from collections.abc import Callable
 
 import trimesh
@@ -17,6 +17,8 @@ from app.fetchers.overpass import OverpassFetcher
 from app.terrain import TerrainGenerator
 from app.textures import MapboxSatelliteFetcher
 from app.utils.mesh import export_obj
+
+logger = logging.getLogger(__name__)
 
 
 class MeshGenerator:
@@ -43,7 +45,6 @@ class MeshGenerator:
         debug: bool = False,
     ) -> tuple[str, str | None, list[str]]:
 
-        start_time = time.time()
         print("\n" + "=" * 60)
         print("mesh generation pipeline")
         print("=" * 60)
@@ -130,7 +131,7 @@ class MeshGenerator:
 
                     draw = ImageDraw.Draw(img)
                     swatch_size = 32
-                    w, h = img.size
+                    h = img.height
                     # Concrete Grey (128, 128, 128)
                     draw.rectangle([0, h - swatch_size, swatch_size, h], fill=(140, 140, 140))
                     # Save modified image (overwrite or new?)
@@ -139,7 +140,7 @@ class MeshGenerator:
 
                     terrain_mesh.visual = trimesh.visual.TextureVisuals(uv=terrain_mesh.visual.uv, image=img)
             except Exception as e:
-                print(f"  \033[33mwarning:\033[0m failed to fetch texture: {e}")
+                logger.warning("texture_failed", extra={"error": str(e)}, exc_info=True)
 
         # ---------------------------------------------------------
         # 3. BUILDINGS
@@ -188,34 +189,26 @@ class MeshGenerator:
         # Note: Terrain UVs map to the satellite image
         scene.add_geometry(terrain_mesh, node_name="Terrain", geom_name="Terrain")
 
-        if include_buildings and buildings_data:
+        # the first mesh is the terrain, which is already in the scene
+        building_list = meshes_to_merge[1:]
+        if building_list:
             # Consolidate buildings into one mesh for easier handling
-            # Assign Concrete Grey Material
-            if meshes_to_merge and len(meshes_to_merge) > 1:
-                # meshes_to_merge[0] is terrain, rest are buildings
-                # We already added terrain, so just take the rest
-                # Wait, earlier loop logic: meshes_to_merge = [terrain_mesh]
-                # Then extended with buildings.
-                # So buildings are meshes_to_merge[1:]
+            print(f"  merging {len(building_list)} buildings...")
+            combined_buildings = trimesh.util.concatenate(building_list)
 
-                building_list = meshes_to_merge[1:]
-                if building_list:
-                    print(f"  merging {len(building_list)} buildings...")
-                    combined_buildings = trimesh.util.concatenate(building_list)
+            if terrain_texture_path and include_textures:
+                # Assign the SHARED Texture (with Grey Swatch)
+                combined_buildings.visual = trimesh.visual.TextureVisuals(
+                    uv=combined_buildings.visual.uv,  # Preserves the UVs we calculated in buildings.py
+                    image=Image.open(terrain_texture_path),
+                )
+            else:
+                # Fallback to Grey Color if no texture
+                combined_buildings.visual.material = trimesh.visual.material.SimpleMaterial(
+                    diffuse=(128, 128, 128, 255)
+                )
 
-                    if terrain_texture_path and include_textures:
-                        # Assign the SHARED Texture (with Grey Swatch)
-                        combined_buildings.visual = trimesh.visual.TextureVisuals(
-                            uv=combined_buildings.visual.uv,  # Preserves the UVs we calculated in buildings.py
-                            image=Image.open(terrain_texture_path),
-                        )
-                    else:
-                        # Fallback to Grey Color if no texture
-                        combined_buildings.visual.material = trimesh.visual.material.SimpleMaterial(
-                            diffuse=(128, 128, 128, 255)
-                        )
-
-                    scene.add_geometry(combined_buildings, node_name="Buildings", geom_name="Buildings")
+            scene.add_geometry(combined_buildings, node_name="Buildings", geom_name="Buildings")
 
         # ---------------------------------------------------------
         # 5. EXPORT

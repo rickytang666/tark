@@ -41,12 +41,14 @@ def export_obj(mesh: trimesh.Trimesh, output_path: str, include_normals: bool = 
 
     # export with trimesh
     # if a filename is provided, trimesh writes to disk and returns the exported bytes or None
-    result = mesh.export(obj_path, file_type="obj", include_normals=include_normals)
+    mesh.export(obj_path, file_type="obj", include_normals=include_normals)
 
     return obj_path
 
 
-def optimize_mesh(mesh: trimesh.Trimesh, target_faces: int = None, merge_vertices: bool = True) -> trimesh.Trimesh:
+def optimize_mesh(
+    mesh: trimesh.Trimesh, target_faces: int | None = None, merge_vertices: bool = True
+) -> trimesh.Trimesh:
     """
     optimize mesh for game engine use
 

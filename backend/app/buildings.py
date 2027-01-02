@@ -3,6 +3,7 @@ building extrusion from osm footprints
 creates 3d building meshes from 2d footprints
 """
 
+import logging
 from typing import Any
 
 import numpy as np
@@ -10,6 +11,8 @@ import trimesh
 from shapely.geometry import Polygon
 
 from app.utils.coords import CoordinateTransformer
+
+logger = logging.getLogger(__name__)
 
 
 class BuildingExtruder:
@@ -94,7 +97,9 @@ class BuildingExtruder:
                 else:
                     stats["dropped"] += 1
             except Exception as e:
-                print(f"Error processing building {building.get('id')}: {e}")
+                logger.warning(
+                    "building_failed", extra={"building_id": building.get("id"), "error": str(e)}, exc_info=True
+                )
                 meshes.append(None)  # append None for failed buildings
                 stats["failed"] += 1
 
@@ -152,18 +157,15 @@ class BuildingExtruder:
         # trimesh.creation.extrude_polygon assumes input is XY plane and extrudes Z.
         # Input: (x, z) points.
         # Output vertices columns: [x, z, extrusion_height]
-        try:
-            if holes_2d:
-                poly = Polygon(footprint_2d, holes_2d)
-            else:
-                poly = Polygon(footprint_2d)
+        if holes_2d:
+            poly = Polygon(footprint_2d, holes_2d)
+        else:
+            poly = Polygon(footprint_2d)
 
-            if not poly.is_valid:
-                poly = poly.buffer(0)
+        if not poly.is_valid:
+            poly = poly.buffer(0)
 
-            mesh = trimesh.creation.extrude_polygon(poly, height=height)
-        except Exception:
-            return None
+        mesh = trimesh.creation.extrude_polygon(poly, height=height)
 
         # 6. Reorient Axes (The Crucial Fix)
         # Current mesh state:
@@ -250,35 +252,7 @@ class BuildingExtruder:
         mesh.faces = new_faces
         mesh.fix_normals()
 
-        vertices = mesh.vertices
-        normals = mesh.face_normals
-
-        # repeat normals for each vertex of the face
-        # trimesh stores face_normals: (N, 3). vertices: (3N, 3) (if exploded)
-        # Actually simplest way: use vertex normals if valid, or just based on position
-
-        uvs = np.zeros((len(vertices), 2))
-
-        # Box Projection Logic
-        # n = normal
-        # if n approx (0, 1, 0) or (0, -1, 0) -> Roof/Floor -> Use XZ
-        # if n approx (1, 0, 0) -> Side -> Use ZY
-        # if n approx (0, 0, 1) -> Front -> Use XY
-
-        # Since we exploded, we can use vertex normals (which are just face normals repeated)
-        # But let's just use the position for robustness
-
-        # Actually, for buildings, let's just use World XZ for Roofs, and World/Height for Walls
-        # We need to know which faces are walls.
-        # A simple dot product with Up (0, 1, 0) works.
-
-        # Re-calc vertex normals
-        mesh.fix_normals()
-        v_normals = mesh.vertex_normals
-
-        dot_up = np.abs(v_normals[:, 1])  # Dot with Y axis
-        is_roof = dot_up > 0.7
-        is_wall = ~is_roof
+        uvs = np.zeros((len(mesh.vertices), 2))
 
         # Roofs AND Walls: Map to (0,0) -> The "Grey Swatch" corner
         # This makes all buildings solid grey (cleaner bird's eye view)
@@ -288,7 +262,7 @@ class BuildingExtruder:
 
         mesh.visual = trimesh.visual.TextureVisuals(uv=uvs)
 
-    def estimate_height(self, building_type: str, levels: int = None) -> float:
+    def estimate_height(self, building_type: str, levels: int | None = None) -> float:
         if levels:
             return float(levels) * 3.5
         defaults = {"residential": 8.0, "commercial": 12.0, "industrial": 10.0, "apartments": 18.0, "office": 25.0}

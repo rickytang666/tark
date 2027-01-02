@@ -81,7 +81,7 @@ class MapboxSatelliteFetcher:
 
         except requests.exceptions.RequestException as e:
             # from None, so a traceback can't print the original error and its url
-            raise Exception(f"Failed to fetch satellite imagery: {describe_request_error(e)}") from None
+            raise RuntimeError(f"Failed to fetch satellite imagery: {describe_request_error(e)}") from None
 
     def get_recommended_resolution(self, north: float, south: float, east: float, west: float) -> tuple[int, int]:
         """

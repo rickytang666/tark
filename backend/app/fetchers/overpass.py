@@ -70,7 +70,7 @@ class OverpassFetcher:
                 response.raise_for_status()
                 data = response.json()
             except requests.exceptions.RequestException as e2:
-                raise Exception(f"Overpass API request failed (main and backup): {e2}")
+                raise RuntimeError(f"Overpass API request failed (main and backup): {e2}") from e2
 
         # 3. parse response
         buildings = self._parse_response(data)

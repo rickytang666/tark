@@ -65,7 +65,7 @@ def trace_pipeline():
         return
 
     fetcher = MapboxTerrainFetcher(mapbox_token, smoothing_sigma=1.0)
-    elevation_data, metadata = fetcher.fetch_elevation(north, south, east, west, zoom=12)
+    elevation_data, _ = fetcher.fetch_elevation(north, south, east, west, zoom=12)
 
     rows, cols = elevation_data.shape
     print(f"elevation array: {rows} x {cols}")

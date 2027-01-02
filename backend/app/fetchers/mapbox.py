@@ -84,7 +84,7 @@ class MapboxTerrainFetcher:
             elevation_array = self._smooth_elevation(elevation_array)
 
         # 5. crop to exact bounding box
-        elevation_cropped, crop_bounds = self._crop_to_bbox(
+        elevation_cropped, _ = self._crop_to_bbox(
             elevation_array, north, south, east, west, min_tile_x, min_tile_y, max_tile_x, max_tile_y, zoom
         )
 
