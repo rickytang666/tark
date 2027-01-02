@@ -45,3 +45,5 @@ Thumbs.db
 # agent files
 .workspace/
 CLAUDE.md
+# next dev creates this one
+frontend/AGENTS.md
