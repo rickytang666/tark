@@ -7,11 +7,15 @@ import asyncio
 import json
 import logging
 import os
+import shutil
+import tempfile
+import time
 import uuid
 import zipfile
 from enum import Enum
 
 import redis
+import trimesh
 from dotenv import load_dotenv
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -73,8 +77,6 @@ app.add_middleware(
     allow_headers=["*"],
     expose_headers=["Content-Disposition"],
 )
-
-import tempfile
 
 # system temp dir prevents workspace clutter
 TEMP_DIR = os.path.join(tempfile.gettempdir(), "tark_gen")
@@ -241,11 +243,9 @@ async def download_mesh(job_id: str, background_tasks: BackgroundTasks):
     returns:
         zip file if job is complete
     """
-    progress = get_job_progress(job_id)
-    if not progress:
+    job = get_job_progress(job_id)
+    if not job:
         raise HTTPException(status_code=404, detail="job not found")
-
-    job = progress
 
     if job["status"] != "complete":
         raise HTTPException(status_code=400, detail="job not complete")
@@ -260,15 +260,52 @@ async def download_mesh(job_id: str, background_tasks: BackgroundTasks):
     return FileResponse(path=file_path, media_type="application/zip", filename="tark.zip")
 
 
+def _count_vertices(job_id: str, obj_path: str) -> int:
+    try:
+        mesh = trimesh.load(obj_path)
+        # trimesh.load might return Scene or Trimesh
+        if isinstance(mesh, trimesh.Scene):
+            return sum(len(g.vertices) for g in mesh.geometry.values())
+        return len(mesh.vertices)
+    except Exception as e:
+        logger.warning("stats_calc_failed", extra={"job_id": job_id, "error": str(e)}, exc_info=True)
+        return 0
+
+
+def _zip_outputs(job_id: str, obj_path: str, mtl_path: str | None, texture_files: list[str]) -> str:
+    """zip the generated files into TEMP_DIR and return the zip path"""
+    files_to_zip = [obj_path]
+
+    if mtl_path and os.path.exists(mtl_path):
+        files_to_zip.append(mtl_path)
+
+    for texture_path in texture_files:
+        if os.path.exists(texture_path):
+            files_to_zip.append(texture_path)
+
+    # trimesh names the materials it exports itself, so look for them on disk
+    obj_dir = os.path.dirname(obj_path)
+    for f in os.listdir(obj_dir):
+        full_path = os.path.join(obj_dir, f)
+        if full_path in files_to_zip:
+            continue
+
+        if f.endswith(".mtl") or (f.endswith(".png") and "material" in f):
+            files_to_zip.append(full_path)
+
+    zip_path = os.path.join(TEMP_DIR, f"tark_{job_id}.zip")
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zipf:
+        for file_path in files_to_zip:
+            # add file with just its basename (no directory structure)
+            zipf.write(file_path, arcname=os.path.basename(file_path))
+
+    return zip_path
+
+
 def _run_generation_sync(job_id: str, bbox: BoundingBox, quality: MeshQuality, mapbox_token: str):
     """
     sync worker for mesh generation (CPU bound)
     """
-    import shutil
-    import time
-
-    import trimesh
-
     start_time = time.time()
 
     # create job-specific temp dir to avoid collisions
@@ -304,49 +341,8 @@ def _run_generation_sync(job_id: str, bbox: BoundingBox, quality: MeshQuality, m
         if not os.path.exists(obj_path):
             raise FileNotFoundError("generated file not found")
 
-        # calculate stats
-        try:
-            mesh = trimesh.load(obj_path)
-            # trimesh.load might return Scene or Trimesh
-            if isinstance(mesh, trimesh.Scene):
-                vertex_count = sum(len(g.vertices) for g in mesh.geometry.values())
-            else:
-                vertex_count = len(mesh.vertices)
-        except Exception as e:
-            logger.warning("stats_calc_failed", extra={"job_id": job_id, "error": str(e)}, exc_info=True)
-            vertex_count = 0
-
-        # collect all files to include in zip
-        files_to_zip = [obj_path]
-
-        if mtl_path and os.path.exists(mtl_path):
-            files_to_zip.append(mtl_path)
-
-        # add texture files
-        for texture_path in texture_files:
-            if os.path.exists(texture_path):
-                files_to_zip.append(texture_path)
-
-        # ensure all mtl and png files are included
-        # trimesh may auto-generate materials with unpredictable names
-        obj_dir = os.path.dirname(obj_path)
-        for f in os.listdir(obj_dir):
-            full_path = os.path.join(obj_dir, f)
-            if full_path in files_to_zip:
-                continue
-
-            # include mtl files and material pngs
-            if f.endswith(".mtl") or (f.endswith(".png") and "material" in f):
-                files_to_zip.append(full_path)
-
-        # create zip in main temp dir
-        zip_filename = f"tark_{job_id}.zip"
-        zip_path = os.path.join(TEMP_DIR, zip_filename)
-
-        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zipf:
-            for file_path in files_to_zip:
-                # add file with just its basename (no directory structure)
-                zipf.write(file_path, arcname=os.path.basename(file_path))
+        vertex_count = _count_vertices(job_id, obj_path)
+        zip_path = _zip_outputs(job_id, obj_path, mtl_path, texture_files)
 
         # cleanup raw files
         try:
@@ -354,7 +350,6 @@ def _run_generation_sync(job_id: str, bbox: BoundingBox, quality: MeshQuality, m
         except OSError as e:
             logger.warning("cleanup_warning", extra={"job_id": job_id, "error": str(e)})
 
-        # mark as complete
         # mark as complete
         set_job_progress(job_id, {"percent": 100, "message": "complete!", "status": "complete", "file_path": zip_path})
 

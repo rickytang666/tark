@@ -8,7 +8,7 @@ import os
 from collections.abc import Callable
 
 import trimesh
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from app.buildings import BuildingExtruder
 from app.fetchers.mapbox import MapboxTerrainFetcher
@@ -44,26 +44,23 @@ class MeshGenerator:
         progress_callback: Callable[[int, str], None] | None = None,
         debug: bool = False,
     ) -> tuple[str, str | None, list[str]]:
+        report_progress = progress_callback or (lambda percent, message: None)
 
         print("\n" + "=" * 60)
         print("mesh generation pipeline")
         print("=" * 60)
 
-        if progress_callback:
-            progress_callback(0, "starting generation...")
+        report_progress(0, "starting generation...")
 
         # Central Definition of Origin
         center_lat = (north + south) / 2
         center_lon = (east + west) / 2
 
-        texture_files = []
-
         # ---------------------------------------------------------
         # 1. GENERATE TERRAIN
         # ---------------------------------------------------------
         print("[1/5] fetching elevation & building terrain...")
-        if progress_callback:
-            progress_callback(10, "building terrain...")
+        report_progress(10, "building terrain...")
 
         mapbox_fetcher = MapboxTerrainFetcher(self.mapbox_token, smoothing_sigma=5)
         elevation_data, _ = mapbox_fetcher.fetch_elevation(
@@ -90,62 +87,20 @@ class MeshGenerator:
         terrain_texture_path = None
         if include_textures:
             print("[2/5] fetching satellite imagery...")
-            if progress_callback:
-                progress_callback(30, "fetching imagery...")
+            report_progress(30, "fetching imagery...")
 
-            sat_fetcher = MapboxSatelliteFetcher(self.mapbox_token)
-
-            # Aspect Ratio Calculation for minimal distortion
-            w_meters, h_meters = approx_bbox_size(north, south, east, west)
-            aspect = w_meters / h_meters if h_meters > 0 else 1.0
-
-            if aspect >= 1.0:
-                width = texture_max_dimension
-                height = int(texture_max_dimension / aspect)
-            else:
-                height = texture_max_dimension
-                width = int(texture_max_dimension * aspect)
-
-            tex_path = os.path.join(self.temp_dir, "terrain_texture.png")
-
-            try:
-                _, saved_path = sat_fetcher.fetch_satellite_image(north, south, east, west, width, height, tex_path)
-                if saved_path:
-                    texture_files.append(saved_path)
-                    terrain_texture_path = saved_path
-
-                    # Apply to generic visual for now (will be baked into material on export)
-                    # Terrain UVs are 0-1, image is WxH
-                    img = Image.open(saved_path)
-
-                    # MODIFY IMAGE: Add Grey Swatch for Walls
-                    # We map walls to UV (0,0) which is Bottom-Left in standard UV space.
-                    # Pillow Image (0,0) is Top-Left. (0, H) is Bottom-Left.
-                    # So we paint a rectangle at (0, Height-32) to (32, Height).
-                    from PIL import ImageDraw
-
-                    draw = ImageDraw.Draw(img)
-                    swatch_size = 32
-                    h = img.height
-                    # Concrete Grey (128, 128, 128)
-                    draw.rectangle([0, h - swatch_size, swatch_size, h], fill=(140, 140, 140))
-                    # Save modified image (overwrite or new?)
-                    # Overwrite is fine as we only use it for this model
-                    img.save(saved_path)
-
-                    terrain_mesh.visual = trimesh.visual.TextureVisuals(uv=terrain_mesh.visual.uv, image=img)
-            except Exception as e:
-                logger.warning("texture_failed", extra={"error": str(e)}, exc_info=True)
+            terrain_texture_path = self._apply_satellite_texture(
+                terrain_mesh, north, south, east, west, texture_max_dimension
+            )
 
         # ---------------------------------------------------------
         # 3. BUILDINGS
         # ---------------------------------------------------------
-        meshes_to_merge = [terrain_mesh]
+        valid_building_meshes = []
 
         if include_buildings:
             print("[3/5] fetching & extruding buildings...")
-            if progress_callback:
-                progress_callback(50, "processing buildings...")
+            report_progress(50, "processing buildings...")
 
             overpass = OverpassFetcher()
             buildings_data = overpass.fetch_buildings(north, south, east, west)
@@ -169,14 +124,11 @@ class MeshGenerator:
                     debug_buildings = trimesh.util.concatenate(valid_building_meshes)
                     export_obj(debug_buildings, os.path.join(self.temp_dir, "debug_buildings_only"))
 
-                meshes_to_merge.extend(valid_building_meshes)
-
         # ---------------------------------------------------------
         # 4. PREPARE SCENE
         # ---------------------------------------------------------
         print("[4/5] preparing scene...")
-        if progress_callback:
-            progress_callback(80, "preparing scene...")
+        report_progress(80, "preparing scene...")
 
         scene = trimesh.Scene()
 
@@ -184,14 +136,12 @@ class MeshGenerator:
         # Note: Terrain UVs map to the satellite image
         scene.add_geometry(terrain_mesh, node_name="Terrain", geom_name="Terrain")
 
-        # the first mesh is the terrain, which is already in the scene
-        building_list = meshes_to_merge[1:]
-        if building_list:
+        if valid_building_meshes:
             # Consolidate buildings into one mesh for easier handling
-            print(f"  merging {len(building_list)} buildings...")
-            combined_buildings = trimesh.util.concatenate(building_list)
+            print(f"  merging {len(valid_building_meshes)} buildings...")
+            combined_buildings = trimesh.util.concatenate(valid_building_meshes)
 
-            if terrain_texture_path and include_textures:
+            if terrain_texture_path:
                 # Assign the SHARED Texture (with Grey Swatch)
                 combined_buildings.visual = trimesh.visual.TextureVisuals(
                     uv=combined_buildings.visual.uv,  # Preserves the UVs we calculated in buildings.py
@@ -209,8 +159,7 @@ class MeshGenerator:
         # 5. EXPORT
         # ---------------------------------------------------------
         print("[5/5] exporting scene...")
-        if progress_callback:
-            progress_callback(90, "exporting...")
+        report_progress(90, "exporting...")
 
         # Texture Handling
         # If terrain has a texture image, ensure it survives export.
@@ -232,7 +181,39 @@ class MeshGenerator:
         print("\n\033[32mgeneration complete\033[0m")
         print(f"files: {os.path.basename(obj_path)}")
 
-        if progress_callback:
-            progress_callback(100, "Done")
+        report_progress(100, "Done")
 
+        texture_files = [terrain_texture_path] if terrain_texture_path else []
         return obj_path, mtl_path, texture_files
+
+    def _apply_satellite_texture(
+        self, terrain_mesh: trimesh.Trimesh, north: float, south: float, east: float, west: float, max_dimension: int
+    ) -> str | None:
+        """texture the terrain with satellite imagery and return the image path, or None if the download failed"""
+        # match the area's shape, so the image isn't stretched
+        w_meters, h_meters = approx_bbox_size(north, south, east, west)
+        aspect = w_meters / h_meters if h_meters > 0 else 1.0
+        if aspect >= 1.0:
+            width = max_dimension
+            height = int(max_dimension / aspect)
+        else:
+            height = max_dimension
+            width = int(max_dimension * aspect)
+
+        texture_path = None
+        try:
+            _, texture_path = MapboxSatelliteFetcher(self.mapbox_token).fetch_satellite_image(
+                north, south, east, west, width, height, os.path.join(self.temp_dir, "terrain_texture.png")
+            )
+            img = Image.open(texture_path)
+
+            # every building face maps to uv (0, 0), the bottom-left of the image, so paint a grey swatch there
+            swatch_size = 32
+            ImageDraw.Draw(img).rectangle([0, img.height - swatch_size, swatch_size, img.height], fill=(140, 140, 140))
+            img.save(texture_path)
+
+            terrain_mesh.visual = trimesh.visual.TextureVisuals(uv=terrain_mesh.visual.uv, image=img)
+        except Exception as e:
+            logger.warning("texture_failed", extra={"error": str(e)}, exc_info=True)
+
+        return texture_path

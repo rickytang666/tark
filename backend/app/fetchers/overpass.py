@@ -123,8 +123,9 @@ class OverpassFetcher:
                 buildings.append(building)
 
         # process relations (complex buildings)
+        ways_by_id = {way["id"]: way for way in ways}
         for relation in relations:
-            building = self._parse_relation(relation, nodes, {w["id"]: w for w in ways})
+            building = self._parse_relation(relation, nodes, ways_by_id)
             if building:
                 buildings.append(building)
 
