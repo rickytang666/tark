@@ -3,11 +3,11 @@ overpass api fetcher for openstreetmap data
 fetches building footprints and other features
 """
 
+from typing import Any
+
 import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
-from typing import List, Dict, Any, Optional
-import time
 
 
 class OverpassFetcher:
@@ -30,7 +30,7 @@ class OverpassFetcher:
         retries = Retry(total=3, backoff_factor=1, status_forcelist=[500, 502, 503, 504], allowed_methods=["POST"])
         self.session.mount("https://", HTTPAdapter(max_retries=retries))
 
-    def fetch_buildings(self, north: float, south: float, east: float, west: float) -> List[Dict[str, Any]]:
+    def fetch_buildings(self, north: float, south: float, east: float, west: float) -> list[dict[str, Any]]:
         """
         fetch building footprints from osm
 
@@ -102,7 +102,7 @@ class OverpassFetcher:
 
         return query
 
-    def _parse_response(self, data: Dict[str, Any]) -> List[Dict[str, Any]]:
+    def _parse_response(self, data: dict[str, Any]) -> list[dict[str, Any]]:
         """
         parse overpass api response into building data
 
@@ -135,7 +135,7 @@ class OverpassFetcher:
 
         return buildings
 
-    def _parse_way(self, way: Dict[str, Any], nodes: Dict[int, Dict]) -> Optional[Dict[str, Any]]:
+    def _parse_way(self, way: dict[str, Any], nodes: dict[int, dict]) -> dict[str, Any] | None:
         """
         parse a way (simple building) into building data
 
@@ -177,8 +177,8 @@ class OverpassFetcher:
         }
 
     def _parse_relation(
-        self, relation: Dict[str, Any], nodes: Dict[int, Dict], ways: Dict[int, Dict]
-    ) -> Optional[Dict[str, Any]]:
+        self, relation: dict[str, Any], nodes: dict[int, dict], ways: dict[int, dict]
+    ) -> dict[str, Any] | None:
         """
         parse a relation (complex building) into building data
 
@@ -263,7 +263,7 @@ class OverpassFetcher:
             "tags": tags,
         }
 
-    def _extract_height(self, tags: Dict[str, str]) -> Optional[float]:
+    def _extract_height(self, tags: dict[str, str]) -> float | None:
         """extract building height from tags"""
         # try explicit height tag
         if "height" in tags:
@@ -283,7 +283,7 @@ class OverpassFetcher:
 
         return None
 
-    def _extract_levels(self, tags: Dict[str, str]) -> Optional[int]:
+    def _extract_levels(self, tags: dict[str, str]) -> int | None:
         """extract number of building levels from tags"""
         # try building:levels
         if "building:levels" in tags:

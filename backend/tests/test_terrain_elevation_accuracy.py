@@ -5,16 +5,16 @@ verifies that terrain mesh vertices have correct elevations
 matching the source mapbox data
 """
 
-import pytest
-import numpy as np
 import json
 import sys
 from pathlib import Path
 
+import numpy as np
+import pytest
+
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from app.terrain import TerrainGenerator
-from app.utils.coords import CoordinateTransformer
 
 
 def load_test_data():
@@ -66,7 +66,7 @@ def test_terrain_corner_elevations():
     print()
 
     # vertex 0: should be at (south, west) based on terrain.py logic
-    print(f"vertex 0:")
+    print("vertex 0:")
     print(f"  position: x={vertices[0, 0]:.2f}, y={vertices[0, 1]:.2f}, z={vertices[0, 2]:.2f}")
     print(f"  elevation_data[0, 0] = {elevation_data[0, 0]:.2f}m (NW corner from mapbox)")
     print(f"  elevation_data[{rows - 1}, 0] = {elevation_data[rows - 1, 0]:.2f}m (SW corner from mapbox)")
@@ -178,7 +178,7 @@ def test_terrain_all_vertices_match_mapbox():
     total_vertices = rows * cols
     match_rate = (total_vertices - len(mismatches)) / total_vertices * 100
 
-    print(f"\nELEVATION ACCURACY:")
+    print("\nELEVATION ACCURACY:")
     print(f"  total vertices: {total_vertices}")
     print(f"  matches: {total_vertices - len(mismatches)}")
     print(f"  mismatches: {len(mismatches)}")

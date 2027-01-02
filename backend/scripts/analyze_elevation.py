@@ -4,8 +4,8 @@ analyze elevation data to understand terrain roughness
 
 import sys
 from pathlib import Path
+
 import numpy as np
-import json
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
@@ -31,7 +31,7 @@ def analyze_elevation():
     grad_y = np.abs(np.diff(elevation_data, axis=0))
     grad_x = np.abs(np.diff(elevation_data, axis=1))
 
-    print(f"\ngradients (pixel-to-pixel):")
+    print("\ngradients (pixel-to-pixel):")
     print(f"  vertical mean: {np.mean(grad_y):.2f}m, max: {np.max(grad_y):.2f}m")
     print(f"  horizontal mean: {np.mean(grad_x):.2f}m, max: {np.max(grad_x):.2f}m")
 
@@ -45,14 +45,14 @@ def analyze_elevation():
     print(f"  horizontal: {large_grad_x} locations")
 
     # sample a few locations to see actual values
-    print(f"\nsample elevations (5x5 center):")
+    print("\nsample elevations (5x5 center):")
     center_r, center_c = rows // 2, cols // 2
     sample = elevation_data[center_r - 2 : center_r + 3, center_c - 2 : center_c + 3]
     for i, row in enumerate(sample):
         print(f"  row {center_r - 2 + i}: " + " ".join(f"{val:6.1f}" for val in row))
 
     # recommendation
-    print(f"\nrecommendation:")
+    print("\nrecommendation:")
     std = np.std(elevation_data)
     if std < 5:
         print("  very flat terrain - use sigma=2-3")

@@ -4,16 +4,16 @@ generate full test package with terrain, buildings, textures, and materials
 creates complete zip package like the production pipeline
 """
 
-import sys
-import os
 import json
+import os
+import sys
 from pathlib import Path
-import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from app.generator import MeshGenerator
 from dotenv import load_dotenv
+
+from app.generator import MeshGenerator
 
 load_dotenv()
 

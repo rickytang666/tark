@@ -9,7 +9,7 @@ import requests
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-import app.main as main
+from app import main
 from app.fetchers.mapbox import MapboxTerrainFetcher
 from app.textures import MapboxSatelliteFetcher
 

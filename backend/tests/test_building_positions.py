@@ -8,16 +8,17 @@ verifies that buildings maintain correct cardinal directions:
 - buildings to the west have higher x coordinates
 """
 
-import pytest
-import numpy as np
 import json
 import sys
 from pathlib import Path
 
+import numpy as np
+import pytest
+
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from app.fetchers.overpass import OverpassFetcher
 from app.buildings import BuildingExtruder
+from app.fetchers.overpass import OverpassFetcher
 from app.terrain import TerrainGenerator
 from app.utils.coords import CoordinateTransformer
 
@@ -215,7 +216,7 @@ def test_buildings_sit_on_terrain():
     correct_buildings = total_buildings - len(misplaced)
     accuracy = correct_buildings / total_buildings * 100 if total_buildings > 0 else 0
 
-    print(f"\nbuilding placement accuracy:")
+    print("\nbuilding placement accuracy:")
     print(f"  total: {total_buildings}")
     print(f"  correct: {correct_buildings}")
     print(f"  misplaced: {len(misplaced)}")

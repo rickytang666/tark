@@ -4,11 +4,9 @@ helper functions for mesh operations and export
 """
 
 import trimesh
-from typing import List
-import os
 
 
-def merge_meshes(meshes: List[trimesh.Trimesh]) -> trimesh.Trimesh:
+def merge_meshes(meshes: list[trimesh.Trimesh]) -> trimesh.Trimesh:
     """
     merge multiple meshes into a single mesh
 

@@ -3,20 +3,20 @@ main mesh generation pipeline
 orchestrates the entire process from bbox to 3d mesh
 """
 
-from typing import Tuple, Optional, List, Callable
-import os
 import math
+import os
 import time
+from collections.abc import Callable
+
 import trimesh
-import numpy as np
 from PIL import Image
 
+from app.buildings import BuildingExtruder
 from app.fetchers.mapbox import MapboxTerrainFetcher
 from app.fetchers.overpass import OverpassFetcher
 from app.terrain import TerrainGenerator
-from app.buildings import BuildingExtruder
 from app.textures import MapboxSatelliteFetcher
-from app.utils.mesh import merge_meshes, export_obj
+from app.utils.mesh import export_obj
 
 
 class MeshGenerator:
@@ -39,9 +39,9 @@ class MeshGenerator:
         include_textures: bool = True,
         zoom_level: int = 12,
         texture_max_dimension: int = 1280,
-        progress_callback: Optional[Callable[[int, str], None]] = None,
+        progress_callback: Callable[[int, str], None] | None = None,
         debug: bool = False,
-    ) -> Tuple[str, Optional[str], List[str]]:
+    ) -> tuple[str, str | None, list[str]]:
 
         start_time = time.time()
         print("\n" + "=" * 60)
@@ -241,7 +241,7 @@ class MeshGenerator:
         if not os.path.exists(mtl_path):
             mtl_path = None
 
-        print(f"\n\033[32mgeneration complete\033[0m")
+        print("\n\033[32mgeneration complete\033[0m")
         print(f"files: {os.path.basename(obj_path)}")
 
         if progress_callback:

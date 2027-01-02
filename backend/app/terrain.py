@@ -5,7 +5,7 @@ converts elevation raster to 3d mesh
 
 import numpy as np
 import trimesh
-from typing import List, Tuple
+
 from app.utils.coords import CoordinateTransformer
 
 
@@ -90,7 +90,7 @@ class TerrainGenerator:
     def flatten_building_footprints(
         self,
         terrain_mesh: trimesh.Trimesh,
-        building_footprints: List[Tuple[np.ndarray, float]],
+        building_footprints: list[tuple[np.ndarray, float]],
         blend_distance: float = 3.0,
     ) -> trimesh.Trimesh:
         """
@@ -106,7 +106,7 @@ class TerrainGenerator:
         returns:
             modified terrain mesh with smoothly flattened areas under buildings
         """
-        from shapely.geometry import Polygon, Point
+        from shapely.geometry import Point, Polygon
 
         vertices = terrain_mesh.vertices.copy()
         original_elevations = vertices[:, 1].copy()

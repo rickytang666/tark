@@ -7,7 +7,7 @@ import {
   Rectangle,
   useMapEvents,
 } from "react-leaflet";
-import { LatLngBounds, LatLng } from "leaflet";
+import { LatLngBounds, type LatLng } from "leaflet";
 import "leaflet/dist/leaflet.css";
 
 interface MapSelectorProps {

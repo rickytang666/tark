@@ -3,12 +3,12 @@ texture generation and fetching for meshes
 handles satellite imagery and procedural textures
 """
 
-import requests
-import numpy as np
-from PIL import Image
-from io import BytesIO
-from typing import Tuple, Optional
 import os
+from io import BytesIO
+
+import numpy as np
+import requests
+from PIL import Image
 
 from app.utils.request_errors import describe_request_error
 
@@ -37,8 +37,8 @@ class MapboxSatelliteFetcher:
         west: float,
         width: int = 2048,
         height: int = 2048,
-        output_path: Optional[str] = None,
-    ) -> Tuple[Image.Image, str]:
+        output_path: str | None = None,
+    ) -> tuple[Image.Image, str]:
         """
         fetch satellite imagery for bounding box
 
@@ -83,7 +83,7 @@ class MapboxSatelliteFetcher:
             # from None, so a traceback can't print the original error and its url
             raise Exception(f"Failed to fetch satellite imagery: {describe_request_error(e)}") from None
 
-    def get_recommended_resolution(self, north: float, south: float, east: float, west: float) -> Tuple[int, int]:
+    def get_recommended_resolution(self, north: float, south: float, east: float, west: float) -> tuple[int, int]:
         """
         calculate recommended texture resolution based on bbox size
 

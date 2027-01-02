@@ -1,10 +1,11 @@
-import pytest
-from unittest.mock import patch, MagicMock
-import numpy as np
-from PIL import Image
-from io import BytesIO
 import sys
+from io import BytesIO
 from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+import numpy as np
+import pytest
+from PIL import Image
 
 # Add parent directory to path to import app modules
 sys.path.insert(0, str(Path(__file__).parent.parent))

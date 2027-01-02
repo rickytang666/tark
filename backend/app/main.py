@@ -3,29 +3,29 @@ tark backend - fastapi application
 generates game-ready 3d meshes from real-world locations
 """
 
-from fastapi import FastAPI, HTTPException, BackgroundTasks, Request
+import asyncio
+import json
+import logging
+import math
+import os
+import traceback
+import uuid
+import zipfile
+from enum import Enum
+
+import redis
+from dotenv import load_dotenv
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
-from typing import Optional, Dict
-from enum import Enum
-import os
-import math
-import zipfile
-import uuid
-import traceback
-from pathlib import Path
-from dotenv import load_dotenv
-from app.generator import MeshGenerator
-import redis
-import json
-import asyncio
-from slowapi import Limiter, _rate_limit_exceeded_handler
-from slowapi.util import get_remote_address
-from slowapi.errors import RateLimitExceeded
-import logging
-from pythonjsonlogger import jsonlogger
 from prometheus_fastapi_instrumentator import Instrumentator
+from pydantic import BaseModel, Field
+from pythonjsonlogger import jsonlogger
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.util import get_remote_address
+
+from app.generator import MeshGenerator
 
 # load environment variables from .env file
 load_dotenv()
@@ -91,7 +91,7 @@ def set_job_progress(job_id: str, data: dict):
     redis_client.setex(f"job:{job_id}", 3600, json.dumps(data))
 
 
-def get_job_progress(job_id: str) -> Optional[dict]:
+def get_job_progress(job_id: str) -> dict | None:
     """get job progress from redis"""
     data = redis_client.get(f"job:{job_id}")
     if data:
@@ -268,6 +268,7 @@ def _run_generation_sync(job_id: str, bbox: BoundingBox, quality: MeshQuality, m
     """
     import shutil
     import time
+
     import trimesh
 
     start_time = time.time()
@@ -376,7 +377,7 @@ def _run_generation_sync(job_id: str, bbox: BoundingBox, quality: MeshQuality, m
     except Exception as e:
         logger.error("job_failed", extra={"job_id": job_id, "error": str(e)})
         traceback.print_exc()
-        set_job_progress(job_id, {"percent": 0, "message": f"error: {str(e)}", "status": "error"})
+        set_job_progress(job_id, {"percent": 0, "message": f"error: {e!s}", "status": "error"})
         # attempt cleanup on failure too
         if os.path.exists(job_dir):
             try:
@@ -429,7 +430,7 @@ async def generate_mesh(request: Request, body: GenerateRequest, background_task
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"internal error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"internal error: {e!s}")
 
 
 if __name__ == "__main__":

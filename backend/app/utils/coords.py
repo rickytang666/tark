@@ -11,9 +11,8 @@ this is a left-handed coordinate system standard for unity.
 origin (0,0,0) is defined as the center lat/lon of the requested area.
 """
 
-import pyproj
-from typing import Tuple, Union
 import numpy as np
+import pyproj
 
 
 class CoordinateTransformer:
@@ -61,7 +60,7 @@ class CoordinateTransformer:
 
         return pyproj.CRS(f"EPSG:{epsg_code}")
 
-    def latlon_to_local(self, lat: float, lon: float) -> Tuple[float, float]:
+    def latlon_to_local(self, lat: float, lon: float) -> tuple[float, float]:
         """
         convert lat/lon to local unity coordinates (meters from center)
 
@@ -82,7 +81,7 @@ class CoordinateTransformer:
 
         return x, z
 
-    def latlon_array_to_local(self, lats: np.ndarray, lons: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+    def latlon_array_to_local(self, lats: np.ndarray, lons: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """
         vectorized conversion for arrays
         """

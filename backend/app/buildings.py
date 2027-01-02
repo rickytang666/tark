@@ -3,10 +3,12 @@ building extrusion from osm footprints
 creates 3d building meshes from 2d footprints
 """
 
-import trimesh
+from typing import Any
+
 import numpy as np
-from typing import List, Dict, Any, Optional
+import trimesh
 from shapely.geometry import Polygon
+
 from app.utils.coords import CoordinateTransformer
 
 
@@ -16,7 +18,7 @@ class BuildingExtruder:
     target: unity coordinate system (x=east, y=up, z=north)
     """
 
-    def __init__(self, center_lat: float, center_lon: float, terrain_mesh: Optional[trimesh.Trimesh] = None):
+    def __init__(self, center_lat: float, center_lon: float, terrain_mesh: trimesh.Trimesh | None = None):
         """
         initialize building extruder
 
@@ -73,7 +75,7 @@ class BuildingExtruder:
             "vertices": vertices,
         }
 
-    def extrude_buildings(self, building_data: List[Dict[str, Any]], min_height: float = 3.0) -> List[trimesh.Trimesh]:
+    def extrude_buildings(self, building_data: list[dict[str, Any]], min_height: float = 3.0) -> list[trimesh.Trimesh]:
         """
         extrude building footprints to 3d meshes
 
@@ -98,7 +100,7 @@ class BuildingExtruder:
 
         return meshes
 
-    def _extrude_single_building(self, building: Dict[str, Any], min_height: float) -> Optional[trimesh.Trimesh]:
+    def _extrude_single_building(self, building: dict[str, Any], min_height: float) -> trimesh.Trimesh | None:
         """
         extrude a single building footprint to 3d
         """
@@ -190,7 +192,7 @@ class BuildingExtruder:
 
         return mesh
 
-    def _sample_terrain_elevation(self, x: float, z: float) -> Optional[float]:
+    def _sample_terrain_elevation(self, x: float, z: float) -> float | None:
         """
         sample terrain height at x, z
         """

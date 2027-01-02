@@ -9,7 +9,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-import app.main as main
+from app import main
 from tests.asgi_client import request
 
 AREA = {

@@ -5,16 +5,18 @@ downloads mapbox elevation data for test area and saves it
 so we can run tests without hitting the API every time
 """
 
-import sys
-import os
 import json
+import os
+import sys
 from pathlib import Path
+
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from app.fetchers.mapbox import MapboxTerrainFetcher
 from dotenv import load_dotenv
+
+from app.fetchers.mapbox import MapboxTerrainFetcher
 
 load_dotenv()
 

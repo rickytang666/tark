@@ -8,20 +8,22 @@ usage:
     python scripts/trace_coordinates.py
 """
 
-import sys
 import os
+import sys
 from pathlib import Path
+
 import numpy as np
 
 # add parent to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from dotenv import load_dotenv
+
+from app.buildings import BuildingExtruder
 from app.fetchers.mapbox import MapboxTerrainFetcher
 from app.fetchers.overpass import OverpassFetcher
 from app.terrain import TerrainGenerator
-from app.buildings import BuildingExtruder
 from app.utils.coords import CoordinateTransformer
-from dotenv import load_dotenv
 
 # load env
 load_dotenv()
@@ -46,7 +48,7 @@ def trace_pipeline():
     east = center_lon + offset
     west = center_lon - offset
 
-    print(f"\ntest area:")
+    print("\ntest area:")
     print(f"  center: {center_lat}, {center_lon}")
     print(f"  bbox: N={north:.6f}, S={south:.6f}, E={east:.6f}, W={west:.6f}")
 
@@ -106,9 +108,9 @@ def trace_pipeline():
     print("\nterrain.py logic:")
     print(f"  lats = linspace(south, north) -> [0]={south:.6f}, [-1]={north:.6f}")
     print(f"  lons = linspace(west, east) -> [0]={west:.6f}, [-1]={east:.6f}")
-    print(f"  meshgrid creates grid[0,0] = southwest corner")
-    print(f"\n  \033[33mwarning:\033[0m elevation_data[0,0] is northwest, but grid[0,0] is southwest")
-    print(f"  solution: np.flipud(elevation_data) in terrain.py")
+    print("  meshgrid creates grid[0,0] = southwest corner")
+    print("\n  \033[33mwarning:\033[0m elevation_data[0,0] is northwest, but grid[0,0] is southwest")
+    print("  solution: np.flipud(elevation_data) in terrain.py")
 
     # verify coordinate transform
     transformer = CoordinateTransformer(center_lat, center_lon)
@@ -125,7 +127,7 @@ def trace_pipeline():
 
     # check vertex 0 transform
     x_v0, z_v0 = transformer.latlon_to_local(south, west)
-    print(f"\nvertex 0 (southwest):")
+    print("\nvertex 0 (southwest):")
     print(f"  expected: x={x_v0:.2f}, z={z_v0:.2f}")
     print(f"  actual:   x={vertices[0, 0]:.2f}, z={vertices[0, 2]:.2f}")
     match = np.isclose(x_v0, vertices[0, 0], atol=1.0) and np.isclose(z_v0, vertices[0, 2], atol=1.0)
@@ -167,13 +169,13 @@ def trace_pipeline():
         extruder = BuildingExtruder(center_lat, center_lon, terrain_mesh=terrain_mesh)
         elevation = extruder._sample_terrain_elevation(x_building, z_building)
 
-        print(f"\nterrain sampling:")
+        print("\nterrain sampling:")
         print(
             f"  elevation at ({x_building:.2f}, {z_building:.2f}): {elevation if elevation is not None else 'None (out of bounds)'}"
         )
 
         if elevation is None:
-            print(f"  \033[31merror:\033[0m building outside terrain grid")
+            print("  \033[31merror:\033[0m building outside terrain grid")
 
             if extruder.grid_params:
                 p = extruder.grid_params
@@ -183,9 +185,9 @@ def trace_pipeline():
                 print(f"  valid range: col=[0, {p['cols'] - 1}], row=[0, {p['rows'] - 1}]")
 
                 if col_f < 0 or col_f > p["cols"] - 1:
-                    print(f"  \033[31merror:\033[0m col out of bounds")
+                    print("  \033[31merror:\033[0m col out of bounds")
                 if row_f < 0 or row_f > p["rows"] - 1:
-                    print(f"  \033[31merror:\033[0m row out of bounds")
+                    print("  \033[31merror:\033[0m row out of bounds")
         else:
             print(f"  \033[32msuccess:\033[0m elevation = {elevation:.2f}m")
 

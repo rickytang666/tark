@@ -3,12 +3,12 @@ mapbox terrain-rgb api fetcher
 fetches elevation data from mapbox terrain tiles
 """
 
-import requests
-import numpy as np
-from PIL import Image
-from io import BytesIO
-from typing import Tuple, List
 import math
+from io import BytesIO
+
+import numpy as np
+import requests
+from PIL import Image
 from scipy.ndimage import gaussian_filter
 
 from app.utils.request_errors import describe_request_error
@@ -34,7 +34,7 @@ class MapboxTerrainFetcher:
 
     def fetch_elevation(
         self, north: float, south: float, east: float, west: float, zoom: int = 12
-    ) -> Tuple[np.ndarray, dict]:
+    ) -> tuple[np.ndarray, dict]:
         """
         fetch elevation data for bounding box
 
@@ -101,7 +101,7 @@ class MapboxTerrainFetcher:
 
         return elevation_cropped, metadata
 
-    def _lat_lon_to_tile(self, lat: float, lon: float, zoom: int) -> Tuple[int, int]:
+    def _lat_lon_to_tile(self, lat: float, lon: float, zoom: int) -> tuple[int, int]:
         """
         convert latitude/longitude to tile coordinates
 
@@ -146,7 +146,7 @@ class MapboxTerrainFetcher:
             print(f"Warning: Failed to fetch tile {zoom}/{x}/{y}: {describe_request_error(e)}")
             return None
 
-    def _stitch_tiles(self, tiles: List[List[Image.Image]]) -> Image.Image:
+    def _stitch_tiles(self, tiles: list[list[Image.Image]]) -> Image.Image:
         """
         stitch multiple tiles together into a single image
 
@@ -191,7 +191,7 @@ class MapboxTerrainFetcher:
         max_tile_x: int,
         max_tile_y: int,
         zoom: int,
-    ) -> Tuple[np.ndarray, dict]:
+    ) -> tuple[np.ndarray, dict]:
         """
         crop elevation array to exact bounding box
 

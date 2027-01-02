@@ -4,19 +4,20 @@ generate minimal test mesh for unity verification
 creates terrain + buildings obj without textures for fast testing
 """
 
-import sys
-import os
 import json
+import sys
 from pathlib import Path
+
 import numpy as np
 import trimesh
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from app.fetchers.overpass import OverpassFetcher
-from app.buildings import BuildingExtruder
-from app.terrain import TerrainGenerator
 from dotenv import load_dotenv
+
+from app.buildings import BuildingExtruder
+from app.fetchers.overpass import OverpassFetcher
+from app.terrain import TerrainGenerator
 
 load_dotenv()
 
