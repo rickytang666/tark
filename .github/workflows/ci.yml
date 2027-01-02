@@ -22,6 +22,7 @@ jobs:
       # --locked fails on an outdated uv.lock instead of updating it
       - run: uv sync --locked
       - run: uv run ruff check --output-format=github .
+      - run: uv run ruff format --check .
       - run: uv run pytest
 
   frontend:
@@ -41,5 +42,6 @@ jobs:
           cache-dependency-path: frontend/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm type-check
-      - run: pnpm lint
+      # same checks as pnpm lint, with the findings shown on the pull request
+      - run: pnpm exec biome ci --error-on-warnings
       - run: pnpm build
