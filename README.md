@@ -86,3 +86,7 @@ See `docs/unity.md` for details.
 - Min: 1km × 1km (smaller = weird terrain stretching)
 - Sweet spot: 2km × 2km
 - Max: 5km × 5km (bigger = timeout/OOM)
+
+## License
+
+[MIT](LICENSE)
