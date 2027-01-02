@@ -14,10 +14,11 @@ interface AreaPreviewProps {
 export default function AreaPreview({ bounds }: AreaPreviewProps) {
   if (!bounds) {
     return (
-      <div className="rounded-lg border border-neutral-800 bg-gradient-to-br from-neutral-900/80 to-neutral-900/50 backdrop-blur p-6 transition-all hover:border-neutral-700">
+      <div className="rounded-lg border border-neutral-800 bg-gradient-to-br from-neutral-900/80 to-neutral-900/50 backdrop-blur p-6 transition hover:border-neutral-700">
         <div className="flex items-start gap-3">
           <div className="mt-0.5 text-neutral-600">
             <svg
+              aria-hidden="true"
               className="w-5 h-5"
               fill="none"
               viewBox="0 0 24 24"
@@ -43,7 +44,7 @@ export default function AreaPreview({ bounds }: AreaPreviewProps) {
   const validation = validateBboxSize(bounds);
 
   return (
-    <div className="rounded-lg border border-neutral-800 bg-gradient-to-br from-neutral-900/80 to-neutral-900/50 backdrop-blur p-6 space-y-4 shadow-lg transition-all hover:border-neutral-700 hover:shadow-xl">
+    <div className="rounded-lg border border-neutral-800 bg-gradient-to-br from-neutral-900/80 to-neutral-900/50 backdrop-blur p-6 space-y-4 shadow-lg transition hover:border-neutral-700 hover:shadow-xl">
       <div>
         <h3 className="text-xs font-semibold text-neutral-400 uppercase tracking-wider mb-4">
           Area Size
@@ -81,6 +82,7 @@ export default function AreaPreview({ bounds }: AreaPreviewProps) {
         <div className="pt-4 border-t border-neutral-800/50">
           <div className="flex items-center gap-2 px-3 py-2 rounded-md bg-red-950/50 border border-red-900/50">
             <svg
+              aria-hidden="true"
               className="w-4 h-4 text-red-400 flex-shrink-0"
               fill="currentColor"
               viewBox="0 0 20 20"
@@ -100,6 +102,7 @@ export default function AreaPreview({ bounds }: AreaPreviewProps) {
         <div className="pt-4 border-t border-neutral-800/50">
           <div className="flex items-center gap-2 px-3 py-2 rounded-md bg-emerald-950/50 border border-emerald-900/50">
             <svg
+              aria-hidden="true"
               className="w-4 h-4 text-emerald-400 flex-shrink-0"
               fill="currentColor"
               viewBox="0 0 20 20"

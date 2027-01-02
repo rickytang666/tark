@@ -94,7 +94,7 @@ export default function MapSelector({ onBoundsChange }: MapSelectorProps) {
   }
 
   return (
-    <div className="group relative h-[500px] w-full rounded-lg overflow-hidden border border-neutral-800 shadow-2xl transition-all hover:border-neutral-700 hover:shadow-blue-900/20">
+    <div className="group relative h-[500px] w-full rounded-lg overflow-hidden border border-neutral-800 shadow-2xl transition hover:border-neutral-700 hover:shadow-blue-900/20">
       <div className="absolute inset-0 bg-gradient-to-br from-blue-500/5 to-purple-500/5 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-10"></div>
       <MapContainer
         center={[43.4722, -80.5439]} // uwaterloo
