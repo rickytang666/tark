@@ -83,3 +83,47 @@ def test_fetch_elevation(mock_get, fetcher, mock_terrain_rgb_image):
     assert metadata["tiles_fetched"] > 0
     assert metadata["min_elevation"] is not None
     assert metadata["max_elevation"] is not None
+
+
+def height_at(lat, lon):
+    """made-up terrain that climbs 1 m about every 11 m north and every 8 m east"""
+    return (lat - 43) * 10000 + (lon + 81) * 10000
+
+
+def fake_tile(zoom, tile_x, tile_y, size=256):
+    """encode height_at() as the terrain-rgb tile mapbox would serve for this position"""
+    pixels = (np.arange(size) + 0.5) / size
+    lons = (tile_x + pixels) / 2**zoom * 360 - 180
+    lats = np.degrees(np.arctan(np.sinh(np.pi * (1 - 2 * (tile_y + pixels) / 2**zoom))))
+    value = np.round((height_at(lats[:, None], lons[None, :]) + 10000) * 10).astype(int)
+    return Image.fromarray(np.dstack([value >> 16, (value >> 8) & 255, value & 255]).astype(np.uint8))
+
+
+@pytest.mark.parametrize(
+    "north, south, east, west, tiles",
+    [
+        pytest.param(43.4775, 43.4675, -80.5370, -80.5510, 1, id="inside one tile"),
+        pytest.param(43.4775, 43.4675, -80.5010, -80.5150, 2, id="across two tiles"),
+        pytest.param(43.4600, 43.4200, -80.4900, -80.5400, 4, id="across four tiles"),
+    ],
+)
+def test_elevation_covers_exactly_the_box(north, south, east, west, tiles, monkeypatch):
+    fetcher = MapboxTerrainFetcher("fake_token", smoothing_sigma=0)
+    monkeypatch.setattr(fetcher, "_fetch_tile", fake_tile)
+
+    elevation, metadata = fetcher.fetch_elevation(north, south, east, west, zoom=12)
+
+    # terrain.py spaces rows evenly in latitude, from north to south here
+    rows, cols = elevation.shape
+    expected = height_at(np.linspace(north, south, rows)[:, None], np.linspace(west, east, cols)[None, :])
+    assert metadata["tiles_fetched"] == tiles
+    # one pixel is over 2 m of height in both directions, so this catches a shift of a fraction of a pixel
+    np.testing.assert_allclose(elevation, expected, atol=0.3)
+
+
+def test_missing_tile_stops_the_fetch(monkeypatch):
+    fetcher = MapboxTerrainFetcher("fake_token", smoothing_sigma=0)
+    monkeypatch.setattr(fetcher, "_fetch_tile", lambda zoom, x, y: None if x == 1132 else fake_tile(zoom, x, y))
+
+    with pytest.raises(ValueError, match="terrain"):
+        fetcher.fetch_elevation(43.4775, 43.4675, -80.5010, -80.5150, zoom=12)

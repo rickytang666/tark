@@ -116,21 +116,25 @@ QUALITY_SETTINGS = {
     MeshQuality.LOW: {
         "zoom": 11,
         "texture_max": 512,
+        "smoothing": 1.0,
         "description": "fast generation, lower detail (~60m terrain resolution)",
     },
     MeshQuality.MEDIUM: {
         "zoom": 12,
         "texture_max": 1024,
+        "smoothing": 1.0,
         "description": "balanced speed and detail (~30m terrain resolution)",
     },
     MeshQuality.HIGH: {
         "zoom": 13,
         "texture_max": 1280,
+        "smoothing": 1.0,
         "description": "high detail, slower generation (~15m terrain resolution)",
     },
     MeshQuality.ULTRA: {
         "zoom": 14,
         "texture_max": 1280,
+        "smoothing": 1.5,  # 1.0 leaves stair steps at this zoom
         "description": "ultra detail, slow generation (~7.5m terrain resolution)",
     },
 }
@@ -153,7 +157,7 @@ class BoundingBox(BaseModel):
 
         lng_meters, lat_meters = approx_bbox_size(self.north, self.south, self.east, self.west)
 
-        # minimum: 1km x 1km (prevents mapbox tile issues)
+        # minimum: 1km x 1km (smaller areas would have too few elevation points)
         if lat_meters < 1000 or lng_meters < 1000:
             raise ValueError(
                 f"area too small: {lat_meters:.0f}m x {lng_meters:.0f}m. "
@@ -324,6 +328,7 @@ def _run_generation_sync(job_id: str, bbox: BoundingBox, quality: MeshQuality, m
             include_textures=True,
             zoom_level=quality_config["zoom"],
             texture_max_dimension=quality_config["texture_max"],
+            smoothing_sigma=quality_config["smoothing"],
             progress_callback=update_progress,
         )
 
